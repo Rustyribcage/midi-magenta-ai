@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎸 Guitar Lesson Calculator v3</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .input-group {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        label {
+            font-weight: bold;
+            color: #34495e;
+            min-width: 150px;
+        }
+        input[type="number"] {
+            padding: 10px;
+            border: 2px solid #bdc3c7;
+            border-radius: 8px;
+            font-size: 16px;
+            width: 100px;
+            text-align: center;
+        }
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 10px rgba(52, 152, 219, 0.3);
+        }
+        .rate-display {
+            text-align: center;
+            font-size: 1.2em;
+            color: #27ae60;
+            font-weight: bold;
+            margin: 20px 0;
+            padding: 15px;
+            background: #ecf0f1;
+            border-radius: 8px;
+        }
+        .button-group {
+            text-align: center;
+            margin: 30px 0;
+        }
+        button {
+            padding: 12px 25px;
+            margin: 0 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .calculate-btn {
+            background: #3498db;
+            color: white;
+        }
+        .calculate-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        .clear-btn {
+            background: #e74c3c;
+            color: white;
+        }
+        .clear-btn:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+        }
+        .results {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 5px solid #3498db;
+            white-space: pre-line;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            min-height: 200px;
+        }
+        .error {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        .success {
+            color: #27ae60;
+        }
+        .status {
+            text-align: center;
+            margin-top: 15px;
+            font-style: italic;
+            color: #7f8c8d;
+        }
+        .instructions {
+            background: #e8f4fd;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-left: 4px solid #3498db;
+        }
+        .rate-changer {
+            margin-top: 20px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        .rate-changer details {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        .rate-changer summary {
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+        .rate-changer summary:hover {
+            background-color: #e9ecef;
+        }
+        .rate-input-group {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+        }
+        .rate-input-group label {
+            font-size: 12px;
+            color: #495057;
+            min-width: auto;
+        }
+        .rate-input-group input {
+            padding: 5px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .rate-input-group button {
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .rate-input-group button:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎸 Guitar Lesson Invoice Calculator v3</h1>
+        
+        <div class="instructions">
+            <strong>How to use:</strong> Enter the number of each lesson type, then click "Calculate Invoice" or press Ctrl+Enter.
+        </div>
+        
+        <div class="input-group">
+            <label for="lesson30">30-minute lessons:</label>
+            <input type="number" id="lesson30" name="lesson30" value="0" min="0">
+        </div>
+        
+        <div class="input-group">
+            <label for="lesson45">45-minute lessons:</label>
+            <input type="number" id="lesson45" name="lesson45" value="0" min="0">
+        </div>
+        
+        <div class="input-group">
+            <label for="lesson60">60-minute lessons:</label>
+            <input type="number" id="lesson60" name="lesson60" value="0" min="0">
+        </div>
+        
+        <div class="rate-display">
+            💰 Hourly Rate: $<span id="rate-display">48.00</span>
+        </div>
+        
+        <div class="button-group">
+            <button type="button" class="calculate-btn" onclick="calculate()">Calculate Invoice</button>
+            <button type="button" class="clear-btn" onclick="clearForm()">Clear All</button>
+        </div>
+        
+        <div class="results" id="results">
+Enter lesson counts and click "Calculate Invoice"
+        </div>
+        
+        <div class="status" id="status">Ready</div>
+        
+        <!-- Hourly Rate Changer (subtle) -->
+        <div class="rate-changer">
+            <details>
+                <summary>⚙️ Change Hourly Rate</summary>
+                <div class="rate-input-group">
+                    <label for="hourly-rate">New Hourly Rate ($):</label>
+                    <input type="number" id="hourly-rate" value="48.00" min="0" step="0.01" style="width: 80px;">
+                    <button type="button" onclick="updateRate()" style="padding: 5px 10px; font-size: 12px;">Update</button>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <script>
+        function calculate() {
+            const lesson30 = parseInt(document.getElementById('lesson30').value) || 0;
+            const lesson45 = parseInt(document.getElementById('lesson45').value) || 0;
+            const lesson60 = parseInt(document.getElementById('lesson60').value) || 0;
+            
+            // Validate inputs
+            if (lesson30 < 0 || lesson45 < 0 || lesson60 < 0) {
+                document.getElementById('results').innerHTML = '❌ Error: Please enter non-negative numbers for all lesson types.';
+                document.getElementById('status').innerHTML = 'Error: Invalid input';
+                return;
+            }
+            
+            // Calculate individual minute totals
+            const minutes30 = lesson30 * 30;
+            const minutes45 = lesson45 * 45;
+            const minutes60 = lesson60 * 60;
+            
+            // Calculate combined totals
+            const totalMinutes = minutes30 + minutes45 + minutes60;
+            const totalHours = totalMinutes / 60;
+            const hourlyRate = parseFloat(document.getElementById('hourly-rate').value) || 48.00;
+            const totalPay = totalHours * hourlyRate;
+            
+            // Format result with individual breakdowns
+            const result = `🎸 GUITAR LESSON INVOICE CALCULATOR v3
+
+📊 LESSON BREAKDOWN:
+   • 30-minute lessons: ${lesson30} × 30 min = ${minutes30} minutes
+   • 45-minute lessons: ${lesson45} × 45 min = ${minutes45} minutes
+   • 60-minute lessons: ${lesson60} × 60 min = ${minutes60} minutes
+
+⏱️ TIME SUMMARY:
+   • Total teaching time: ${totalMinutes} minutes (${totalHours.toFixed(2)} hours)
+
+💰 PAYMENT DETAILS:
+   • Hourly rate: $${hourlyRate.toFixed(2)}
+   • Total pay: $${totalPay.toFixed(2)} USD
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+            
+            document.getElementById('results').innerHTML = result;
+            document.getElementById('status').innerHTML = `✅ Calculated: $${totalPay.toFixed(2)} for ${totalHours.toFixed(2)} hours`;
+        }
+        
+        function clearForm() {
+            document.getElementById('lesson30').value = '0';
+            document.getElementById('lesson45').value = '0';
+            document.getElementById('lesson60').value = '0';
+            document.getElementById('results').innerHTML = 'Enter lesson counts and click "Calculate Invoice"';
+            document.getElementById('status').innerHTML = 'Ready';
+        }
+        
+        // Add keyboard shortcuts
+        document.addEventListener('keydown', function(event) {
+            if (event.ctrlKey && event.key === 'Enter') {
+                calculate();
+            }
+        });
+        
+        // Auto-calculate when inputs change
+        document.addEventListener('input', function(event) {
+            if (event.target.id === 'lesson30' || event.target.id === 'lesson45' || event.target.id === 'lesson60') {
+                // Small delay to avoid too many calculations
+                clearTimeout(window.calcTimeout);
+                window.calcTimeout = setTimeout(calculate, 500);
+            }
+        });
+        
+        // Function to update hourly rate
+        function updateRate() {
+            const newRate = parseFloat(document.getElementById('hourly-rate').value);
+            if (newRate >= 0) {
+                document.getElementById('rate-display').textContent = newRate.toFixed(2);
+                calculate(); // Recalculate with new rate
+                document.getElementById('status').innerHTML = `✅ Rate updated to $${newRate.toFixed(2)}/hour`;
+            } else {
+                document.getElementById('status').innerHTML = '❌ Please enter a valid rate';
+            }
+        }
+    </script>
+</body>
+</html> 
