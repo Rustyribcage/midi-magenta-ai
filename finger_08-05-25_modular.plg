@@ -1,0 +1,271 @@
+// Modular Fingering Script - Easier to debug
+// Break down the complex nested loop into smaller, testable functions
+
+// Global variables
+var standard_tuning = {
+    1: 64,  // High E
+    2: 59,  // B
+    3: 55,  // G
+    4: 50,  // D
+    5: 45,  // A
+    6: 40   // Low E
+};
+
+var max_fingers = 4;
+
+// Finger assignments
+var finger1 = "1";
+var finger2 = "2";
+var finger3 = "3";
+var finger4 = "4";
+
+// Note name variables (you can add more as needed)
+var notename40, notename41, notename42, notename43, notename44, notename45, notename46, notename47, notename48, notename49;
+var notename50, notename51, notename52, notename53, notename54, notename55, notename56, notename57, notename58, notename59;
+var notename60, notename61, notename62, notename63, notename64, notename65, notename66, notename67, notename68, notename69;
+var notename70, notename71, notename72, notename73, notename74, notename75, notename76, notename77, notename78, notename79;
+var notename80, notename81, notename82, notename83, notename84, notename85, notename86, notename87, notename88, notename89;
+var notename90, notename91, notename92, notename93, notename94, notename95, notename96, notename97, notename98, notename99;
+
+// ===== MODULAR FUNCTIONS =====
+
+function DebugPrint(message) {
+    // Centralized debug function
+    Sibelius.MessageBox("DEBUG: " & message);
+}
+
+function ValidateSelection() {
+    // Check if we have a valid selection
+    DebugPrint("Validating selection...");
+    
+    if (!sel) {
+        DebugPrint("ERROR: No selection found");
+        return false;
+    }
+    
+    DebugPrint("Selection found with " & sel.Count & " items");
+    return true;
+}
+
+function GetStringNumber(midiPitch) {
+    // Determine which string a pitch should be played on
+    DebugPrint("Getting string number for pitch: " & midiPitch);
+    
+    var stringNumber = 0;
+    
+    if (midiPitch >= 40 and midiPitch <= 44) {
+        stringNumber = 6;
+    } else if (midiPitch >= 45 and midiPitch <= 49) {
+        stringNumber = 5;
+    } else if (midiPitch >= 50 and midiPitch <= 54) {
+        stringNumber = 4;
+    } else if (midiPitch >= 55 and midiPitch <= 58) {
+        stringNumber = 3;
+    } else if (midiPitch >= 59 and midiPitch <= 63) {
+        stringNumber = 2;
+    } else if (midiPitch > 63 or midiPitch < 40) {
+        stringNumber = 1;
+    }
+    
+    DebugPrint("String number assigned: " & stringNumber);
+    return stringNumber;
+}
+
+function CalculateFret(midiPitch, stringNumber) {
+    // Calculate which fret to use
+    DebugPrint("Calculating fret for pitch " & midiPitch & " on string " & stringNumber);
+    
+    if (stringNumber < 1 or stringNumber > 6) {
+        DebugPrint("ERROR: Invalid string number: " & stringNumber);
+        return -1;
+    }
+    
+    var openPitch = standard_tuning[stringNumber];
+    var fret = midiPitch - openPitch;
+    
+    DebugPrint("Open pitch: " & openPitch & ", Fret: " & fret);
+    return fret;
+}
+
+function GetFingerToUse(fret) {
+    // Determine which finger to use based on fret
+    DebugPrint("Getting finger for fret: " & fret);
+    
+    var finger_to_use = "";
+    
+    if (fret == 0) {
+        finger_to_use = "0";
+        DebugPrint("Open string (fret 0), using finger 0");
+    } else if (fret > 0 and fret <= max_fingers) {
+        var finger_key = "finger" & fret;
+        finger_to_use = @finger_key;
+        DebugPrint("Using finger: " & finger_to_use);
+    } else {
+        DebugPrint("Fret out of range, no finger assigned");
+    }
+    
+    return finger_to_use;
+}
+
+function AssignNoteName(midiPitch, finger_to_use) {
+    // Assign the finger to the note name variable
+    DebugPrint("Assigning note name for pitch " & midiPitch & " with finger " & finger_to_use);
+    
+    var notename = "notename" & midiPitch;
+    @notename = finger_to_use;
+    
+    DebugPrint("Assigned " & notename & " = " & finger_to_use);
+    return notename;
+}
+
+function AddFingeringToNote(note, finger_to_use) {
+    // Add the fingering text to the note
+    DebugPrint("Adding fingering to note: " & finger_to_use);
+    
+    if (finger_to_use != "") {
+        try {
+            AddFingering(finger_to_use);
+            DebugPrint("Fingering added successfully");
+            return true;
+        } catch (e) {
+            DebugPrint("ERROR adding fingering: " & e);
+            return false;
+        }
+    } else {
+        DebugPrint("No fingering to add (empty)");
+        return false;
+    }
+}
+
+function ProcessSingleNote(note) {
+    // Process a single note through the entire pipeline
+    DebugPrint("=== PROCESSING SINGLE NOTE ===");
+    
+    try {
+        // Step 1: Get MIDI pitch
+        var midiPitch = note.Pitch;
+        DebugPrint("Note pitch: " & midiPitch);
+        
+        // Step 2: Get string number
+        var stringNumber = GetStringNumber(midiPitch);
+        if (stringNumber == 0) {
+            DebugPrint("ERROR: Could not determine string number");
+            return false;
+        }
+        
+        // Step 3: Calculate fret
+        var fret = CalculateFret(midiPitch, stringNumber);
+        if (fret == -1) {
+            DebugPrint("ERROR: Could not calculate fret");
+            return false;
+        }
+        
+        // Step 4: Get finger to use
+        var finger_to_use = GetFingerToUse(fret);
+        
+        // Step 5: Assign note name
+        var notename = AssignNoteName(midiPitch, finger_to_use);
+        
+        // Step 6: Add fingering to note
+        var success = AddFingeringToNote(note, finger_to_use);
+        
+        DebugPrint("=== NOTE PROCESSING COMPLETE ===");
+        return success;
+        
+    } catch (e) {
+        DebugPrint("ERROR processing note: " & e);
+        return false;
+    }
+}
+
+function ProcessNoteRest(nr) {
+    // Process all notes in a NoteRest
+    DebugPrint("Processing NoteRest with " & nr.NoteCount & " notes");
+    
+    var successCount = 0;
+    
+    for (var j = 0; j < nr.NoteCount; j++) {
+        DebugPrint("Processing note " & (j + 1) & " of " & nr.NoteCount);
+        
+        try {
+            var note = nr.Notes[j];
+            if (note) {
+                var success = ProcessSingleNote(note);
+                if (success) {
+                    successCount++;
+                }
+            } else {
+                DebugPrint("ERROR: Could not get note at index " & j);
+            }
+        } catch (e) {
+            DebugPrint("ERROR processing note " & j & ": " & e);
+        }
+    }
+    
+    DebugPrint("NoteRest processing complete. Success: " & successCount & "/" & nr.NoteCount);
+    return successCount;
+}
+
+function ProcessBar(bar) {
+    // Process all NoteRests in a bar
+    DebugPrint("Processing bar with " & bar.NoteRestCount & " NoteRests");
+    
+    var totalSuccess = 0;
+    var totalNotes = 0;
+    
+    for (var i = 0; i < bar.NoteRestCount; i++) {
+        try {
+            var nr = bar.NoteRest(i);
+            if (nr) {
+                var successCount = ProcessNoteRest(nr);
+                totalSuccess += successCount;
+                totalNotes += nr.NoteCount;
+            } else {
+                DebugPrint("ERROR: Could not get NoteRest at index " & i);
+            }
+        } catch (e) {
+            DebugPrint("ERROR processing NoteRest " & i & ": " & e);
+        }
+    }
+    
+    DebugPrint("Bar processing complete. Success: " & totalSuccess & "/" & totalNotes);
+    return totalSuccess;
+}
+
+// ===== MAIN EXECUTION =====
+
+function Main() {
+    DebugPrint("=== STARTING MODULAR FINGERING SCRIPT ===");
+    
+    // Step 1: Validate selection
+    if (!ValidateSelection()) {
+        DebugPrint("Script terminated due to invalid selection");
+        return;
+    }
+    
+    var totalSuccess = 0;
+    var totalNotes = 0;
+    
+    // Step 2: Process each bar
+    for (var barIndex = 0; barIndex < sel.Count; barIndex++) {
+        try {
+            var bar = sel[barIndex];
+            if (bar) {
+                DebugPrint("=== PROCESSING BAR " & (barIndex + 1) & " ===");
+                var successCount = ProcessBar(bar);
+                totalSuccess += successCount;
+                // Note: We'll count total notes in the ProcessBar function
+            } else {
+                DebugPrint("ERROR: Could not get bar at index " & barIndex);
+            }
+        } catch (e) {
+            DebugPrint("ERROR processing bar " & barIndex & ": " & e);
+        }
+    }
+    
+    DebugPrint("=== SCRIPT COMPLETE ===");
+    DebugPrint("Total successful fingerings: " & totalSuccess);
+}
+
+// Run the main function
+Main(); 

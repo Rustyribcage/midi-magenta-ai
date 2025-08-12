@@ -1,0 +1,33 @@
+# © Rustyribcage
+# This plugin is designed for Sibelius notation software.
+# Written in manuscript .plg code. Must use Sibelius to run (though I'm sure the logic could be easily attempted elsewhere).  
+# It automatically adds a 0 next to a notehead so that open strings on guitar are easily visible, aiding in sight-reading.
+
+plugin Label_Open_Guitar_Strings_Zero
+{
+    OnRun
+    {
+        fontsize = 10
+
+        ForEachNoteInSelection(note)
+        {
+            pitch = note.pitch
+
+            // Check if the note is an open string pitch
+            isOpenString = (pitch = 40) or (pitch = 45) or (pitch = 50) or (pitch = 55) or (pitch = 59) or (pitch = 64)
+
+            if isOpenString then
+            {
+                CreateTextAbove(note, "0", "Plain Text", fontsize)
+            }
+        }
+    }
+# Helper function to actually place the text.
+    CreateTextAbove(note, text, type, size)
+    {
+        newText = CreateTextForNote(note, type)
+        newText.Text = text
+        newText.FontSize = size
+        newText.YOffset = -1.5  // Position above the note head
+    }
+}

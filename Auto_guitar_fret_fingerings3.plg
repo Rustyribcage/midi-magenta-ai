@@ -1,0 +1,11 @@
+{
+            Initialize "() {
+AddToPluginsMenu(_PluginMenuName, 'Run');
+}"
+        _PluginMenuName "Auto Guitar Fingerings"
+        _Version "Version 3"
+        _VersionText "Version "
+        _InitialText "This plugin automatically puts numbers by notes for guitar fingerings."
+
+// Comments are double slash.
+// == appears to not be valid syntax.

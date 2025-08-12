@@ -1,0 +1,7 @@
+
+
+AddToPluginsMenu(_PluginMenuName,"Run"); 
+
+position = _Pos1String;
+@Rustyribcage
+Comment

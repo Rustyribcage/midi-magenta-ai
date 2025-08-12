@@ -1,0 +1,74 @@
+AddToPluginsMenu("test","Run");
+
+// Sounds like this is choosing the interpreter based on version.
+if (Sibelius.ProgramVersion > 20200600) {
+    SetInterpreterOption(TreatSignleCharacterAsString);
+    SetInterpreterOption(SupportHalfSemitonePitchValues);
+}
+
+// This might be a nice way to debug.
+Sibelius.MessageBox("test");
+trace("This will print a string");
+trace("array variable = " & array.WriteToString()); //More complicated trace for things that aren't strings like dictionaries and arrays.
+
+variable.AddNote(60) //Add middle C4
+
+s.CreateInstrument("Guitar") 
+
+score = Sibelius.ActiveScore //must do this for selection to work.
+sel = Sibelius.Selection; //To know what to alter
+
+topstaff = newscore.NthStaff(1) //Unlike most languges we start at 1
+lowerstaff = newscore.NthStaff(2)
+
+bar.AddText(0, text, "Technique") //0 means beginning of the bar. 1024 is the max, 256 is the first quarter note
+
+bar.AddText(256, text, "Technique")
+//is the same as
+bar.AddText(Quarter, text, "Technique")
+
+NoteRest // is what you normally call a rest, a note, or a chord.
+n.Duration //How long is the note in ticks.
+
+/*
+This
+is 
+a commented out block
+*/
+
+== doesn't exist in manuscript;
++= or -= doesn't exist in manuscript;
+"Need double quotes for strings";
+& for string concatanation;
+
+myArray = CreateArray();
+
+myArray.add(60); // Add MIDI note number
+
+trace("Array content: " & myArray.WriteToString())
+
+run {
+    // Access elements in the array
+    firstElement = myArray.NthItem(1);  // Get the first element (Middle C)
+    trace("First element in the array: " & firstElement);
+
+    // Iterate through the array
+    for i = 1 to myArray.Count() {
+        element = myArray.NthItem(i);
+        trace("Element " & i & ": " & element);
+    }
+
+    // Remove an element from the array
+    myArray.Remove(2);  // Remove the second element (D)
+    trace("Array contents after removal: " & myArray.WriteToString());
+}
+
+IsValid() //Does the object still exist?
+
+AddChordSymbolFromPitches(position, pitches[ , instrument style])
+
+AddGuitarFrame(position, chord name[ , instrument style[ ] ,fingerings])
+
+AddLyric(position, duration, text[ ,syllable type [,number of notes, voicenum]]])
+
+AddNote(pos, sounding pitch, duration, ,[tied [ , ])

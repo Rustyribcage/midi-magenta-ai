@@ -1,0 +1,135 @@
+// --- Safe two-pass ManuScript template for adding fingerings to notes ---
+// Assumes this plugin is run with an active selection (passage).
+// Replace / tune standard_tuning and max_fingers as needed.
+
+score = Sibelius.ActiveScore;
+sel = score.Selection;
+
+// Example standard tuning (MIDI): indexes 1..6
+// E2=40, A2=45, D3=50, G3=55, B3=59, E4=64
+standard_tuning = CreateArray(); 
+standard_tuning.Push(0);          // dummy so we can index 1..6
+standard_tuning.Push(40); // string 6 (E2)
+standard_tuning.Push(45); // string 5 (A2)
+standard_tuning.Push(50); // string 4 (D3)
+standard_tuning.Push(55); // string 3 (G3)
+standard_tuning.Push(59); // string 2 (B3)
+standard_tuning.Push(64); // string 1 (E4)
+
+max_fingers = 4  // change to 5 if you want thumb as a finger, etc.
+
+// Ensure we have a passage selection
+if (not(sel.IsPassage)) {
+    Sibelius.MessageBox("Please make a passage selection before running this plugin.");
+    Finish; // stop plugin
+}
+
+// ---------- FIRST PASS: collect Note objects to process ----------
+// Using a list avoids modifying score structure while iterating it
+notesToProcess = CreateArray();
+
+for each Bar bar in sel {
+    for each NoteRest nr in bar {
+        // skip rests
+        if (nr.NoteCount = 0) continue;
+
+        // safer: iterate Note objects directly
+        for each note in nr {
+            // Optionally: filter by voice, layer, duration, etc.
+            notesToProcess.Push(note);
+        }
+    }
+}
+
+// Quick sanity trace
+Trace("Collected " & notesToProcess.Length & " notes to process.");
+
+// ---------- SECOND PASS: compute finger and add text ----------
+// Now it's safe to modify the score (add text) because we're not iterating bars directly
+for i = 0 to notesToProcess.Length - 1 {
+
+    note = notesToProcess[i];
+
+    // Defensive checks
+    if (note = null) continue;
+    chord = note.ParentNoteRest;
+    if (chord = null) continue;
+    barObj = chord.ParentBar;
+    if (barObj = null) continue;
+
+    // Rhythmic position for AddText: use chord.Position
+    posInBar = chord.Position;
+
+    // Get MIDI pitch (integer)
+    midiPitch = note.Pitch;
+
+    // Debug (use Trace for nonblocking)
+    Trace("Processing note " & (i+1) & " MIDI pitch=" & midiPitch);
+    // Uncomment if you want modal popups (very slow)
+    // Sibelius.MessageBox("Processing note " & (i+1) & " MIDI pitch=" & midiPitch);
+
+    // ---------- string assignment ----------
+    stringNumber = 0; // invalid default
+    if (midiPitch >= 40 and midiPitch <= 44) { stringNumber = 6; }
+    if (midiPitch >= 45 and midiPitch <= 49) { stringNumber = 5; }
+    if (midiPitch >= 50 and midiPitch <= 54) { stringNumber = 4; }
+    if (midiPitch >= 55 and midiPitch <= 58) { stringNumber = 3; }
+    if (midiPitch >= 59 and midiPitch <= 63) { stringNumber = 2; }
+    if (midiPitch > 63 or midiPitch < 40)    { stringNumber = 1; }
+
+    if (stringNumber < 1 or stringNumber > 6) {
+        Trace("Invalid string number for pitch " & midiPitch & ", skipping.");
+        continue;
+    }
+
+    // ---------- fret calculation ----------
+    openPitch = standard_tuning[stringNumber]; // safe because stringNumber is valid
+    fret = midiPitch - openPitch;
+
+    // ---------- finger selection ----------
+    finger_to_use = "";  // default empty string (no fingering)
+    if (fret = 0) {
+        finger_to_use = "0"; // open string — adjust if you prefer empty or "0"
+    } else {
+        if (fret > 0 and fret <= max_fingers) {
+            finger_key = "finger" & fret;    // dynamic name, if you store mapping in variables
+            // If you have variables named finger1, finger2 etc, use dynamic lookup:
+            // e.g. finger1 = "1"; finger2="2"; then @finger_key returns the value.
+            // If no dynamic mapping exists, simply convert fret to finger string:
+            // finger_to_use = "" & fret; 
+            // Below tries dynamic lookup, and falls back to fret->string.
+            tmp = @finger_key;
+            if (tmp = null or tmp = "") {
+                finger_to_use = "" & fret; // fallback: use fret number as fingering
+            } else {
+                finger_to_use = tmp;
+            }
+        } else {
+            // Out of range frets: don't add a fingering (or handle differently)
+            Trace("Fret " & fret & " out of finger range for pitch " & midiPitch);
+            continue;
+        }
+    }
+
+    // ---------- attach text to the bar at the chord's position ----------
+    if (finger_to_use != "") {
+        // Use parent bar AddText at the chord's position.
+        // The 3rd argument is the text style name ("Technique","Fingering", etc.)
+        // Optionally specify voice number as 4th arg if you want it tied to a specific voice.
+        // Example without voice:
+        barObj.AddText(posInBar, finger_to_use, "Technique");
+
+        // If you need to attach to a voice, and you are confident the chord has a voice property:
+        // voiceNum = chord.Voice; // NOTE: confirm property exists in your environment
+        // barObj.AddText(posInBar, finger_to_use, "Technique", voiceNum);
+
+        Trace("Added fingering '" & finger_to_use & "' at pos " & posInBar);
+    } else {
+        Trace("No fingering for this note (finger_to_use empty).");
+    }
+}
+
+// Final reformat (optional) to update layout
+Sibelius.Reformat();  
+
+Sibelius.MessageBox("Fingering pass complete (processed " & notesToProcess.Length & " notes).");

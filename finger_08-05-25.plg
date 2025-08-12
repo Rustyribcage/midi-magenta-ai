@@ -1,0 +1,468 @@
+
+  // =============================================================================
+  // VARIABLE DOCUMENTATION SECTION
+  // =============================================================================
+  // This section documents all variables used in the plugin and their purposes
+  //
+  // NOTE: According to the official Manuscript Language documentation, when using
+  // bar.AddText(), you should first specify which staff you want and put it in a variable:
+  // staff = newscore.NthStaff(1);  // Note: staves are numbered starting at 1, not 0
+  // bar = staff.NthBar(1);
+  // bar.AddText(0, text, "Technique");
+  // We are currently NOT doing this - we're using the selection (sel) instead.
+  // This might be why bar.AddText() isn't working as expected.
+  //
+  // IMPORTANT: Staff numbering starts at 1, which can easily lead to errors.
+  // Multi-staff scores could cause issues if we hardcode staff numbers.
+  // However, since our selection validation shows "valid selection" and correctly
+  // counts notes, the selection approach should be working correctly.
+  //
+  //
+  // GLOBAL VARIABLES:
+  // - tmp: Temporary counter variable used in loops
+  // - x: Temporary string variable for dynamic variable names
+  // - shift: Transposition value (currently set to 0, unused)
+  // - finger1-finger7: Finger assignments for each fret position
+  // - lowest_open: MIDI pitch of the lowest open string for the instrument
+  // - max_fingers: Maximum number of fingers/positions available on the instrument
+  // - fret: Calculated fret position (note pitch - open string pitch)
+  // - inst: Instrument type identifier (e.g., "guitar1", "violin1", "cello1")
+  // - pitch: MIDI pitch value (used inconsistently throughout)
+  // - score: Reference to the active Sibelius score
+  // - sel: Selection object containing the selected passage
+  // - noteCount: Counter for total notes in the selection
+  // - bar: Individual bar object in the selection loop
+  // - nr: NoteRest object containing notes/rests in each bar
+  // - j: Loop counter for iterating through notes in a NoteRest
+  // - note: Individual note object
+  // - midiPitch: MIDI pitch value of the current note
+  // - standard_tuning: Array containing the MIDI pitches of open strings (guitar)
+  // - stringNumber: Determined string number (1-6 for guitar)
+  // - openPitch: MIDI pitch of the open string for the determined string
+  // - finger_to_use: Final finger assignment for the current note
+  // - finger_key: Dynamic variable name for finger assignment lookup
+  // - notename: Dynamic variable name for storing finger assignments by pitch
+  // - finger_text: Text representation of the finger assignment
+  // =============================================================================
+
+  // clean up to make sure
+  tmp =1;
+  while (tmp < 129) {
+    x = "notename" & tmp;
+    @x="";
+    tmp = tmp +1;
+  }
+  shift = 0; //line 10
+  
+  finger1 = 1;
+  finger2 = 1;
+  finger3 = 2;
+  finger4 = 2;
+  finger5 = 3;
+  finger6 = 3;
+  finger7 = 4;
+  
+  lowest_open =0; //line 20
+  max_fingers =7;
+  // Ensure fret is working?
+  fret = 0; // This is not how global variables are declated. We are just trying just in case. Fret is used in a loop AND attempted to get called in error handling at the end. Global variable for fret calculation
+
+  // Set instrument to guitar for this plugin
+  inst = "guitar1";
+  Sibelius.MessageBox("Setting instrument to guitar1");
+  lowest_open = 40; //E2 lowest pitch
+  finger1 = 1;
+  finger2 = 2;
+  finger3 = 3;
+  finger4 = 4;
+  finger5 = ""; //Do I need this?
+  finger6 = ""; //Do I need this?
+  finger7 = ""; //Do I need this?
+  max_fingers =4;
+
+  if (inst = "violin1") {
+    lowest_open = 55;
+  }
+  if (inst = "violin2") {
+    pitch = 58;
+  }
+  if (inst = "violin3") {
+    pitch = 59; //line 30
+  }
+  if (inst = "violin4") {
+    pitch = 61;
+  }
+  Sibelius.MessageBox("Instrument value is: " & inst);
+  if (inst = "guitar1") {
+    Sibelius.MessageBox("Setting instrument to guitar1");
+    lowest_open = 40; //E2 lowest pitch //Maybe give another name to be safer?
+    finger1 = 1;
+    finger2 = 2;
+    finger3 = 3;
+    finger4 = 4; //line 40
+    finger5 = ""; //Do I need this?
+    finger6 = ""; //Do I need this?
+    finger7 = ""; //Do I need this?
+    //finger10 = ""; //Make an open string?
+    max_fingers =4;
+  }
+
+// Guitar Fingerings ////////////////////////////////////////////////////////////////////////////////////
+
+score = Sibelius.ActiveScore; //line 50
+trace("Testing trace, it never seems to work.");
+
+Sibelius.MessageBox("Checking if active score..."); // Yes Shown
+
+//Need to do active score maybe?
+if (score = null) {
+    Sibelius.MessageBox("No active score is open.");
+    trace("No active score open.");
+}
+
+sel = score.Selection;
+
+if (IsValid(sel)) {
+    if (sel.IsPassage) {
+        Sibelius.MessageBox("Valid passage selection isValid True and isPassage True."); // Yes Shown
+    } else {
+        Sibelius.MessageBox("Selection is not a passage.");
+    }
+} else {
+    Sibelius.MessageBox("Selection object is invalid.");
+}
+
+//if (not sel or not sel.IsPassage) {
+if (not sel.IsPassage) {
+    Sibelius.MessageBox("No valid selection found.");
+} else {
+    Sibelius.MessageBox("Selection exists. Counting notes..."); // Yes Shown
+
+    noteCount = 0;
+    for each Bar bar in sel {
+        for each NoteRest nr in bar {
+            noteCount = noteCount + nr.NoteCount;
+        }
+    }
+
+    Sibelius.MessageBox("Total notes in selection: " & noteCount); // Yes Shown
+}
+
+// Figuring out which string? /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// **Global** guitar tuning array
+standard_tuning = CreateArray(); // Yes shown
+standard_tuning[1] = 64; //E4
+standard_tuning[2] = 59; //B3
+standard_tuning[3] = 55; //G3
+standard_tuning[4] = 50; //D3
+standard_tuning[5] = 45; //A2
+standard_tuning[6] = 40; //E2 //line 50
+
+// Ensure that guitar being a tranposing instrument at an octave doesn't cause issues. 
+// Debug: Check if array is populated. Working. Leave dubugs out to keep things clean.
+// Sibelius.MessageBox("standard_tuning[1]: " & standard_tuning[1]);
+// Sibelius.MessageBox("standard_tuning[2]: " & standard_tuning[2]);
+// Sibelius.MessageBox("standard_tuning[3]: " & standard_tuning[3]);
+// Sibelius.MessageBox("standard_tuning[4]: " & standard_tuning[4]);
+// Sibelius.MessageBox("standard_tuning[5]: " & standard_tuning[5]);
+// Sibelius.MessageBox("standard_tuning[6]: " & standard_tuning[6]);
+
+// Maybe this is needed for open strings? Will it ge smart enough to do it?
+//if note.Pitch = 64 {
+//    finger_to_use = 0
+
+// =============================================================================
+// SIMPLE TEST: Try bar.AddText() before the main loop
+// =============================================================================
+Sibelius.MessageBox("=== TESTING bar.AddText() ===");
+Sibelius.MessageBox("About to test bar.AddText() on first bar");
+
+// =============================================================================
+// Separate loop for bar.AddText() test (kept outside the note-processing loop)
+// =============================================================================
+addedHello = 0;
+for each Bar b in sel {
+    if (addedHello = 0) {
+        Sibelius.MessageBox("Adding 'Hello World' to the first selected bar via bar.AddText()");
+        b.AddText(0, "Hello World", "Technique");
+        addedHello = 1;
+    }
+}
+// =============================================================================
+
+
+//Code breaks in here. I never see a single print inside of this loop. Make more modular? It's such a giant nested thing.
+for each Bar bar in sel { // Is bar a built in variable already?
+    for each NoteRest nr in bar {
+        // for j = 0 to nr.NoteCount - 1 {
+          for each note in nr // supposedly safer. It does look more like a official doc example to my eyes. 
+            Sibelius.MessageBox("Attempting to loop through notes inside the loop.");
+            Sibelius.MessageBox("Processing note " & (j + 1) & " of " & nr.NoteCount);
+            Sibelius.MessageBox("About to get note " & j);
+            note = nr.Notes[j];
+            Sibelius.MessageBox("Got note, about to get pitch");
+            midiPitch = note.Pitch;
+            Sibelius.MessageBox("=== MIDI PITCH VALUE ===");
+            Sibelius.MessageBox("midiPitch: " & midiPitch);
+            Sibelius.MessageBox("========================");
+            Sibelius.MessageBox("After midiPitch assignment");
+            Sibelius.MessageBox("note.Pitch: " & note.Pitch);
+            // openPitch = standard_tuning[stringNumber]; // This line was moved
+            // Sibelius.MessageBox("midiPitch: " & midiPitch & " openPitch: " & openPitch); //I never see this?
+            Sibelius.MessageBox("midiPitch: " & midiPitch);
+
+
+            // Initialize stringNumber to invalid value
+            stringNumber = 0;
+            Sibelius.MessageBox("Starting string assignment for pitch: " & midiPitch);
+            
+            if (midiPitch >= 40 and midiPitch <= 44) {
+                stringNumber = 6;
+                Sibelius.MessageBox("String 6 assigned for pitch: " & midiPitch);
+            }
+            if (midiPitch >= 45 and midiPitch <= 49) {
+                stringNumber = 5;
+                Sibelius.MessageBox("String 5 assigned for pitch: " & midiPitch);
+            }
+            if (midiPitch >= 50 and midiPitch <= 54) {
+                stringNumber = 4;
+                Sibelius.MessageBox("String 4 assigned for pitch: " & midiPitch);
+            }
+            if (midiPitch >= 55 and midiPitch <= 58) {
+                stringNumber = 3;
+                Sibelius.MessageBox("String 3 assigned for pitch: " & midiPitch);
+            }
+            if (midiPitch >= 59 and midiPitch <= 63) {
+                stringNumber = 2;
+                Sibelius.MessageBox("String 2 assigned for pitch: " & midiPitch);
+            }
+            if (midiPitch > 63 or midiPitch < 40) {
+                stringNumber = 1;
+                Sibelius.MessageBox("String 1 assigned for pitch: " & midiPitch);
+            }
+            
+                        Sibelius.MessageBox("stringNumber value");
+            Sibelius.MessageBox(stringNumber);
+            Sibelius.MessageBox("About to check stringNumber validity");
+            
+            if (stringNumber < 1 or stringNumber > 6) {
+                Sibelius.MessageBox("Invalid string number: " & stringNumber);
+                Sibelius.MessageBox("Skipping fret calculation due to invalid string number");
+            } else {
+                Sibelius.MessageBox("String number is valid: " & stringNumber);
+                Sibelius.MessageBox("Currently working on string: " & stringNumber);
+                openPitch = standard_tuning[stringNumber]; // Now stringNumber is defined
+                Sibelius.MessageBox("openPitch value");
+                Sibelius.MessageBox(openPitch);
+                Sibelius.MessageBox("About to calculate: " & midiPitch & " - " & openPitch);
+                fret = midiPitch - openPitch;
+                Sibelius.MessageBox("=== FRET CALCULATION ===");
+                Sibelius.MessageBox("midiPitch: " & midiPitch);
+                Sibelius.MessageBox("openPitch: " & openPitch);
+                Sibelius.MessageBox("fret = " & midiPitch & " - " & openPitch & " = " & fret);
+                Sibelius.MessageBox("=========================");
+                Sibelius.MessageBox("Fret type check - is it a number? " & (fret = 0));
+
+                Sibelius.MessageBox("Entering fret condition check. Fret value: " & fret);
+                if (fret = 0) {
+                    finger_to_use = 0;
+                    Sibelius.MessageBox("Fret is 0, setting finger_to_use to 0");
+                } else {
+                    Sibelius.MessageBox("Fret is not 0, checking if in valid range");
+                    if (fret > 0 and fret <= max_fingers) {
+                        finger_key = "finger" & fret;
+                        Sibelius.MessageBox("Created finger_key: " & finger_key);
+                        finger_to_use = @finger_key;
+                        Sibelius.MessageBox("finger_to_use: " & finger_to_use);
+
+                    } else {
+                        finger_to_use = "";
+                        Sibelius.MessageBox("Fret out of range, setting finger_to_use to empty");
+                    }
+                }
+
+                notename = "notename" & midiPitch;
+                Sibelius.MessageBox("Created notename variable: " & notename);
+                @notename = finger_to_use; //Most important partprobably.
+                Sibelius.MessageBox("Assigned " & notename & " = " & finger_to_use);
+                finger_text = finger_to_use;
+                Sibelius.MessageBox("notename: " & notename & " = " & finger_to_use);
+                Sibelius.MessageBox("finger_to_use assigned as: " & finger_to_use);
+
+                // --- ADD THIS: Place text on the note if finger_to_use is not empty ---
+                Sibelius.MessageBox("finger_to_use value: " & finger_to_use);
+                if (finger_to_use != "") {
+                    Sibelius.MessageBox("Creating text with value: " & finger_to_use);
+                    
+                    // DEBUG: Try using the official bar.AddText() method instead of AddFingering()
+                    // According to Manuscript Language docs, we need:
+                    // bar.AddText(rhythmic_position, text, text_style)
+                    // rhythmic_position = 0 for start of bar, 256 for quarter note position, etc.
+                    
+                    Sibelius.MessageBox("About to use bar.AddText() method");
+                    Sibelius.MessageBox("Current bar object: " & bar);
+                    Sibelius.MessageBox("Using rhythmic position 0 (start of bar)");
+                    
+                    // Convert finger_to_use to string for text display
+                    finger_text = "" & finger_to_use;
+                    Sibelius.MessageBox("finger_text for AddText: " & finger_text);
+                    
+                    // Use the official bar.AddText() method with rhythmic position 0
+                    // bar.AddText could be dangerous because we are looping over notes not bars. This should maybe be put in a different loop. 
+                    //bar.AddText(0, finger_text, "Technique"); //should be note or nr or something not bar?
+                    //Sibelius.MessageBox("bar.AddText() called successfully with: " & finger_text);
+
+                    // TEST: Try note.AddText() instead - this should attach text to the individual note
+                    Sibelius.MessageBox("=== TESTING note.AddText() ===");
+                    Sibelius.MessageBox("About to try note.AddText() on current note");
+                    Sibelius.MessageBox("Current note object: " & note);
+                    Sibelius.MessageBox("Using rhythmic position 1 for note.AddText()");
+                    
+                    // Try note.AddText() with position 1 (hardcoded as suggested)
+                    note.AddText(1, finger_text, "Technique");
+                    Sibelius.MessageBox("note.AddText() called successfully with: " & finger_text);
+                    Sibelius.MessageBox("=== END note.AddText() TEST ===");
+                    
+                    // Keep the old method commented out for comparison
+                    // AddFingering(finger_to_use);
+                    // Sibelius.MessageBox("Fingering created successfully using AddFingering()");
+                } else {
+                    Sibelius.MessageBox("finger_to_use is empty, skipping fingering creation");
+                }
+                // ---------------------------------------------------------------
+
+            }
+        }
+    }
+}
+
+Sibelius.MessageBox("Does the code ever get this far 2? After deciding strings...");
+
+// Plugin execution complete - Manuscript automatically exits here
+Sibelius.MessageBox("Plugin execution complete.");
+
+// Bob might have used notename instead of midiPitch?
+// notename = "notename" & pitch; // e.g. "notename60"
+// @notename = finger_to_use;      // e.g. notename60 = "2"
+// This dynamically stores the finger number for that specific pitch—for instance, mapping pitch 60 to "2".
+// This is how Bob is avoiding hundreds of if statements
+// Global variables are defined in the "Data" UI
+// ExitPlugin();
+// Essentially we need this to happen notename60 = 3 (Middle C is fret 3)
+
+  if (inst = "cello1") { //line 39
+    lowest_open = 36;
+
+    finger1 = 1;
+    finger2 = 1;
+    finger3 = 2;
+    finger4 = 3;
+    finger5 = 4;
+    finger6 = 4;
+    finger7 = 0;
+
+  }
+  if (inst = "cello2") {
+    pitch = 39;
+    finger1 = 1;
+    finger2 = 1;
+    finger3 = 2;
+    finger4 = 3;
+    finger5 = 4;
+    finger6 = 4;
+    finger7 = "";
+  }
+  if (inst = "cello3") {
+    pitch = 40;
+    finger1 = 1;
+    finger2 = 1;
+    finger3 = 2;
+    finger4 = 3;
+    finger5 = 4;
+    finger6 = 4;
+    finger7 = "";
+
+  }
+  if (inst = "cello4") {
+    pitch = 42;
+    finger1 = 1;
+    finger2 = 1;
+    finger3 = 2;
+    finger4 = 3;
+    finger5 = 4;
+    finger6 = 4;
+    finger7 = "";
+
+  }
+  
+  if (inst = "viola1") {
+    lowest_open = 48;
+  }
+  if (inst = "viola2") {
+    pitch = 51;
+  }
+  if (inst = "viola3") {
+    pitch = 52;
+  }
+  if (inst = "viola4") {
+    pitch = 54;
+  }
+  
+  
+  if (inst = "bass1") {
+   // lowest_open = 40; // ME 27/05/2005 - Ermmm, no! That"s an octave too high!
+    lowest_open = 28;
+    
+    finger1 = 1;
+    finger2 = 2;
+    finger3 = 3;
+    finger4 = 4;
+    finger5 = 0;
+
+// ME 27/05/2005 - Speculative fix to TT13878
+    finger1 = 1;
+    finger2 = 1;
+    finger3 = 2;
+    finger4 = 4;
+    finger5 = 0;
+    max_fingers =5;
+  }
+  if (inst = "bass2") {
+    pitch = 29;
+    
+    finger1 = 1;
+    finger2 = 2;
+    finger3 = 3;
+    finger4 = 4;
+    finger5 = "";
+    max_fingers =5;
+  }
+  if (inst = "bass3") {
+    pitch = 30;
+    
+    finger1 = 1;
+    finger2 = 2;
+    finger3 = 3;
+    finger4 = 4;
+    finger5 = "";
+    max_fingers =5;
+  }
+  if (inst = "bass4") {
+    pitch = 31;
+    
+    finger1 = 1;
+    finger2 = 2;
+    finger3 = 3;
+    finger4 = 4;
+    finger5 = "";
+    max_fingers =5;
+  }
+  
+  
+  
+  if (lowest_open > 0) {
+    // lowest open string
+    tmp = "notename" & lowest_open;
+    @tmp = "0";
+    pitch = lowest_open +1;
+  }

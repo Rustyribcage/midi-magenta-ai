@@ -1,0 +1,53 @@
+// Plugin Name: Auto Guitar Fret Fingerings
+// Author: Rustyribcage
+// Version: 1.0
+// Description: Automatically assigns fretted note fingering numbers for single melody lines.
+// Menu Path: Notes > Auto Guitar Fret Fingerings
+
+plugin finger_numbers_for_frets
+{
+    OnRun
+    {
+        # Get the current selection in the active score
+        selection = Sibelius.ActiveScore.Selection
+        if selection = nil then
+        {
+            MessageBox("Please select some music first.")
+            return
+        }
+
+        # Mapping pitch to labels
+        pitch_to_label = {
+            60: "1", 61: "2", 62: "3", 63: "4",
+            65: "1", 66: "2", 67: "3", 68: "4",
+            58: "3", 57: "2", 56: "1", 54: "4",
+            53: "3", 52: "2", 51: "1", 49: "4",
+            48: "3", 47: "2", 46: "1", 45: "0",
+            44: "G#", 43: "G", 42: "F#", 41: "F", 40: "E"
+        }
+
+        # Iterate over notes/rests in the selection
+        iter = selection.CreateNoteRestIterator()
+        while iter.HasNext()
+        {
+            note = iter.Next()
+            if note.IsNote() then
+            {
+                pitch = note.Pitch
+                labelText = pitch_to_label.get(pitch, "")
+                if labelText == "" then
+                {
+                    continue  # Skip notes not in the mapping
+                }
+
+                # Create a text object anchored to this note
+                newText = CreateTextForNote(note, "Plain Text") #Is this really a real function?
+                newText.Text = labelText
+                newText.FontSize = 10
+                newText.YOffset = 0
+                newText.HorizontalPosition = note.HorizontalPosition - 10
+                Sibelius.ActiveScore.Add(newText)
+            }
+        }
+    }
+}

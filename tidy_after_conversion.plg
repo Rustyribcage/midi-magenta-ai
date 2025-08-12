@@ -1,0 +1,1122 @@
+
+{
+	Initialize "() {
+AddToPluginsMenu(_PluginMenuName, 'Run'); 
+}"
+	_PluginMenuName "Tidy After Conversion"
+	_Version "Version 01.17.00"
+	_VersionText "Version "
+	_InitialText "This plugin can be useful after importing a score from MusicXML, Photoscore, or other conversions, especially if you plan to edit the converted score. Convertors often lock the format so the layout is unchanged from the original score, but such locked format is often harder to work with in Sibelius.
+
+Clef changes from Photoscore at the end of a bar can be stuck over the barline, and Reset clef positions will fix that. Photoscore will also set all visible accidentals to be cautionary to maintain the appearance of the original score, but Remove forced accidentals will reset the accidentals to follow normal rules. 
+
+Photoscore sets all key signatures to be one-staff-only, which is bad for some plugins. If the key signatures are all one-staff, and pitched staves have the same key signature, the initial system key signature can be set to that key signature. The plugin can also reset the initial system key signature if all staves have identical non one-staff-only key signatures that do not match the system initial key signature.
+
+By default, this plugin processes the entire score, not the selection."
+	zg_VersionNumber "011700"
+	_msgVersionTooEarly "This plug-in requires Sibelius version 6.2 or later."
+	zg_Sib6Version "6200"
+	Run "() {
+// Copyright Bob Zawalich 2008. All rights reserved.
+
+// Manuscript changes will not let this be run in pre-6.0 versions of Sibelius
+
+if (Sibelius.ProgramVersion < zg_Sib6Version)
+{
+	MyMessageBox(_msgVersionTooEarly);
+	return False;
+}
+
+// update zg_VersionNumber when changes are made. 
+_Version = BuildVersionText(zg_VersionNumber); 
+
+if (Sibelius.ScoreCount = 0)
+{
+	MyMessageBox(_ScoreError);
+	return False;
+}
+
+score = Sibelius.ActiveScore;
+selection = score.Selection;
+
+if (score.StaffCount = 0) 
+{
+    MyMessageBox(_ScoreError);
+	return False;
+}
+
+
+fSelectEntireScore = False;
+if ((IsEmptySelection(score, False) = True)  or (selection.IsPassage = False)) // require a passage sel for optimize staves
+{ 
+	fContinue = MyYesNoMessageBox(_msgSelectWholeScore); //True means Yes, continue and process score 
+	if (fContinue = False) 
+	{ 
+		return False; // they said no, so stop the plugin 
+	}
+	fSelectEntireScore = True; 
+}
+
+// force score into non transposing and full score, not part bobz Feb 2013
+
+// force us to be in the full score, not a part
+partCur = score.CurrentDynamicPart;
+dyn = score.DynamicParts;
+score.CurrentDynamicPart = dyn[0]; // full score
+
+fTransposingOriginal = score.TransposingScore;
+if (fTransposingOriginal)
+{
+	score.TransposingScore = False;
+}
+
+if (fSelectEntireScore)
+{
+	selection.SelectSystemPassage(1, score.SystemStaff.BarCount); // select all  
+}
+
+OpenPreferences();
+GetPreferences();
+
+//trace ('Run dlg_fDoNotShowDialog: ' & dlg_fDoNotShowDialog);
+
+if (dlg_fDoNotShowDialog = False) // able to run w/out dialog for Run Plugin On Score and Parts
+{
+	ok = DoDialog(DisplayDialog);
+	if (ok = False)
+	{
+		CleanupPreferences();
+
+		score.CurrentDynamicPart = partCur; // restore part
+		score.TransposingScore = fTransposingOriginal;
+		return False;
+	}
+
+	SavePreferences(); 
+}
+else
+{
+	dlg_fProcessEntireScore = True;  // if no dialog always do the entire score
+}
+
+score.Redraw = False;
+
+if (dlg_fProcessEntireScore)
+{
+	selection.SelectSystemPassage(1, score.SystemStaff.BarCount); // select all 
+}
+
+num = ProcessSelection(score, selection);
+
+score.TransposingScore = fTransposingOriginal;
+
+score.CurrentDynamicPart = partCur; // restore part
+Sibelius.ShowDynamicPart(partCur); 
+
+score.Redraw = True;
+CleanupPreferences();
+}"
+	Version "() {
+
+// this is a version number that can be compared numerically, of the form
+// Major version (2 digits) & Minor Version (2 digts) & Patch (2 digits)
+
+return 0 + zg_VersionNumber;}"
+	BuildVersionText "(versionNumber) {
+// this assumes that versionNumber is of the form
+// Major version (2 digits) & Minor Version (2 digts) & Patch (2 digits)
+// it builds up text version of the version number so only a single value needs to be updated
+
+str = '' & versionNumber;
+vText = _VersionText & Substring(str, 0, 2) & '.' & Substring(str, 2, 2) & '.' & Substring(str, 4, 2);
+return vText;
+}"
+	DoDialog "(dialog) {
+ReopenDialog = True;
+g_fReopen = False;
+dialog.Title = '' & _PluginMenuName;
+while (ReopenDialog = True)
+{
+	if (Sibelius.ShowDialog(dialog,Self) = False)
+	{
+		return False;
+	}
+	
+	if (ValidateDialog() = False)
+	{
+		g_fReopen = True;
+	}
+
+	if (g_fReopen = False)
+	{
+		ReopenDialog = False;
+	}
+	g_fReopen = False;
+}
+
+return True;}"
+	g_fReopen "false"
+	MyMessageBox "(string) {
+Sibelius.MessageBox(_PluginMenuName & ': ' & string);}"
+	_ScoreError "Please open a score with one or more staves and run the plugin again."
+	IsEmptySelection "(score, fNoteRestOnly) {
+// only consider locations outside system staff
+
+for each obj in score.Selection
+{
+	if (IsObject(obj))
+	{
+		if (obj.ParentBar.ParentStaff.IsSystemStaff = False)
+		{
+			if ((fNoteRestOnly = False) or (obj.Type = 'NoteRest'))
+			{
+				return False;
+			}
+		}
+	}
+}
+
+return True;  // only if nothing in selection
+}"
+	_msgSelectWholeScore "Nothing is selected, or the selection is not a passage (box) selection, so do you want this operation to apply to the whole score?"
+	MyYesNoMessageBox "(string) {
+return Sibelius.YesNoMessageBox(_PluginMenuName & ': ' & string);}"
+	ValidateDialog "() {
+return True;}"
+	ProcessSelection "(score, selection) {
+// effectively unlock format, reset note spacing, and reset staff spacing above and below
+// at the end repace each selected bar once in the system staff
+
+// 27 April 2014 bobz. Add optimize staves and reset design/position. require a passage sel for optimize staves.
+
+// 3 June 2014 bobz. Do a respace on all bars in the selection, rather than just a few
+
+numBarsAll = GetNumBars(selection); // useful for progress bars. All the bars in the selection
+
+trace(_PluginMenuName & ' ...');
+trace (' ');
+
+if (dlg_fResetClefs)
+{
+	ars = CreateSparseArray();
+	arrVals = CreateArray();
+
+	for each Clef clef in selection
+	{
+		ars.Push(clef);
+	}
+
+	// we were crashing on score close after adding then deleting a clef in the same loop, so now we gather data and delete the clefs in one
+	// loop, and create clefs from the saved data in another. This appears to work. Daniel said there was an undo problem showing up in the
+	// other mechanism, and they will look at it someday. This at least works. bobz
+
+	while (ars.NumChildren > 0)
+	{
+		clef = ars.Pop();
+		str = clef.ParentBar.ParentStaff.StaffNum & ',' & clef.ParentBar.BarNumber & ',' & clef.Position & ',' & clef.ConcertClefStyleId & ',' &  clef.TransposingClefStyleId;
+		arrVals[arrVals.NumChildren] = str;
+		clef.Delete();
+	}
+	
+	for i = 0 to arrVals.NumChildren
+	{
+		arr = SplitString(arrVals[i], ',');
+		staff = score.NthStaff(arr[0]);
+		bar = staff.NthBar(arr[1]);
+		pos = 0 + arr[2];
+		strIdConcert = '' & arr[3];
+		strIdTrans = '' & arr[4];
+
+		//trace('PS str, pos, idC, idT: ' & arrVals[i] & ',' & pos & ',' & strIdConcert & ',' & strIdTrans);
+		clefNew = bar.AddClef(pos, strIdConcert, strIdTrans);
+	}
+	
+	trace(_msgNumClefs & arrVals.NumChildren);
+}
+
+fKsFixed = False;
+if (dlg_fFixBadInitialfKS)
+{
+	fKsFixed = FixKeySigs(score, selection);
+}
+
+// do one loop through all bars with a progress bar
+// ideally, unlock only needs to look at bars on 1 instrument, but the amount of work it takes to figure out which bar (e.g., in a non passage selection)
+// is not enough less than looking at all of them to be worth the effort.
+
+if ((dlg_fUnlockFormat) or (dlg_fRemoveForcedAccid))
+{
+	iBarCur = 0;
+	Sibelius.CreateProgressDialog(_PluginMenuName & _msgProcessing, 1, numBarsAll); 
+	countAccid = 0;
+	for each Bar bar in selection  // could hit bars multiple times. No harm done.
+	{
+		continue = Sibelius.UpdateProgressDialog(iBarCur, _Bar & iBarCur & ' / ' & numBarsAll);
+		if (continue = False)
+		{
+			Sibelius.DestroyProgressDialog();
+			return False;
+		}
+		iBarCur = iBarCur + 1;
+
+		if (dlg_fUnlockFormat)
+		{
+			if (bar.BreakType != Default)
+			{
+				bar.BreakType = Default;
+			}
+		}
+
+		// Jeremy's code
+
+		if (dlg_fRemoveForcedAccid)
+		{
+			countInBar = 0;
+			for each NoteRest nr in bar
+			{
+				for each n in nr
+				{
+					if (n.AccidentalStyle = 2) // 2 is cautionary, 0 is normal
+					{
+						n.AccidentalStyle = 0;
+						countInBar = countInBar + 1;
+					}
+				}
+			}
+
+			countAccid = countAccid + countInBar;
+		}
+	}
+
+	if (dlg_fRemoveForcedAccid)
+	{
+		trace(_msgNumAccidentals & countAccid);
+	}
+
+	if (dlg_fFixBadInitialfKS)
+	{
+		if (fKsFixed = False)
+		{
+			trace(_msgKsNotFixed);
+		}
+		else
+		{
+			strTextKS = score.SystemStaff.InitialKeySignature.AsText;
+			trace(_msgKsFixed & strTextKS);
+		}
+	}
+
+	Sibelius.DestroyProgressDialog();
+}
+
+
+if (dlg_fOptimizeStaves) // this can affect unselected staves. If optimize do not reset before/after
+{
+	score.OptimizeStaffSpacing(selection.TopStaff, selection.BottomStaff, selection.FirstBarNumber, selection.LastBarNumber);
+}
+else
+{
+	if (dlg_fResetStaffSpacing) // this can affect unselected staves. Change is applied to entire score
+	{
+		for each Staff s in score
+		{
+			s.ResetSpaceAroundStaff(True, True); 
+		}
+	}
+}
+
+
+if ((dlg_fResetDesign) or (dlg_fResetPosition))
+{
+	for each obj in selection
+	{
+		if ((obj != null) and (IsObject(obj))) // generic validity check
+		{
+			if (dlg_fResetDesign)
+			{
+				obj.ResetDesign();
+			}
+
+			if (dlg_fResetPosition)
+			{
+				obj.ResetPosition(True, True);
+			}
+		}
+	}
+}
+
+// respace all bars in the selection
+numBars = 0;
+for each Bar b in selection
+{
+	numBars = numBars + 1;
+}
+
+Sibelius.CreateProgressDialog(_PluginMenuName & _msgRespacing, 1, numBars); 
+i = 0;
+for each Bar b in selection
+{
+	continue = Sibelius.UpdateProgressDialog(i, _Bar & i & ' / ' & numBars);
+	if (continue = False)
+	{
+		Sibelius.DestroyProgressDialog();
+		return False;
+	}
+
+	bar.Respace();
+	i = i + 1;
+}
+
+Sibelius.DestroyProgressDialog();
+trace(_msgCompleted);
+trace(' ');  // handy if run through Run Plugin On Score and Parts
+return True;
+
+}"
+	DisplayDialog "Dialog"
+	{
+		Title "Tidy After Conversion"
+		X "274"
+		Y "179"
+		Width "366"
+		Height "299"
+		Controls
+		{
+			GroupBox
+			{
+				Title "These options always affect the entire score"
+				X "2"
+				Y "205"
+				Width "136"
+				Height "40"
+				ID "IDC_THESE_OPTIONS_GROUP"
+				Value
+				Method
+				SetFocus "0"
+			}
+			Text
+			{
+				Title
+				ID "IDC_STATIC3"
+				X "4"
+				Y "4"
+				Width "347"
+				Height "132"
+				RightAlign "0"
+				Value "_InitialText"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Unlock format (will likely change layout)"
+				ID "IDC_CHECK"
+				X "7"
+				Y "140"
+				Width "130"
+				Height "12"
+				Value "dlg_fUnlockFormat"
+				Method
+				SetFocus "1"
+			}
+			CheckBox
+			{
+				Title "Reset clef positions"
+				ID "IDC_CHECK3"
+				X "7"
+				Y "154"
+				Width "109"
+				Height "12"
+				Value "dlg_fResetClefs"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Remove forced accidentals"
+				ID "IDC_CHECK4"
+				X "7"
+				Y "168"
+				Width "109"
+				Height "13"
+				Value "dlg_fRemoveForcedAccid"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Optimize staff spacing"
+				X "7"
+				Y "184"
+				Width "88"
+				Height "12"
+				ID "IDC_CHECK5"
+				Value "dlg_fOptimizeStaves"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Fix inconsistent initial key signatures"
+				X "7"
+				Y "216"
+				Width "111"
+				Height "14"
+				ID "IDC_FIX_ONESTAFF_INITIAL_CHECK"
+				Value "dlg_fFixBadInitialfKS"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Reset staff spacing"
+				ID "IDC_CHECK2"
+				X "7"
+				Y "231"
+				Width "126"
+				Height "12"
+				Value "dlg_fResetStaffSpacing"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Reset object positions"
+				X "173"
+				Y "140"
+				Width "92"
+				Height "14"
+				ID "IDC_RESET_OBJECT_POSITIONS_CHECK"
+				Value "dlg_fResetPosition"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Reset object design"
+				X "173"
+				Y "155"
+				Width "81"
+				Height "14"
+				ID "IDC_RESET_OBJECT_DESIGN_CHECK"
+				Value "dlg_fResetDesign"
+				Method
+				SetFocus "0"
+			}
+			RadioButton
+			{
+				Title "Process entire score"
+				ID "IDC_RADIO"
+				X "173"
+				Y "186"
+				Width "114"
+				Height "12"
+				StartGroup "1"
+				Value "dlg_fProcessEntireScore"
+				Method
+				SetFocus "0"
+			}
+			RadioButton
+			{
+				Title "Process selection only"
+				ID "IDC_RADIO2"
+				X "173"
+				Y "200"
+				Width "114"
+				Height "12"
+				StartGroup "0"
+				Value "dlg_fProcessSelection"
+				Method
+				SetFocus "0"
+			}
+			CheckBox
+			{
+				Title "Do not show dialog (this Sibelius session)"
+				X "173"
+				Y "231"
+				Width "160"
+				Height "14"
+				ID "IDC_DO_NOT_SHOW_DIALOG_CHECK"
+				Value "dlg_fDoNotShowDialog"
+				Method
+				SetFocus "0"
+			}
+			Text
+			{
+				Title "by Bob Zawalich and Jeremy Hughes"
+				ID "IDC_STATIC"
+				X "7"
+				Y "252"
+				Width "133"
+				Height "12"
+				RightAlign "0"
+				Value
+				Method
+				SetFocus "0"
+			}
+			Text
+			{
+				Title
+				ID "IDC_STATIC2"
+				X "144"
+				Y "252"
+				Width "66"
+				Height "12"
+				RightAlign "0"
+				Value "_Version"
+				Method
+				SetFocus "0"
+			}
+			Button
+			{
+				Title "Cancel"
+				ID "IDC_BUTTON2"
+				X "228"
+				Y "252"
+				Width "56"
+				Height "14"
+				DefaultButton "0"
+				Value
+				Method
+				SetFocus "0"
+				EndDialog "0"
+			}
+			Button
+			{
+				Title "OK"
+				ID "IDC_BUTTON"
+				X "292"
+				Y "252"
+				Width "56"
+				Height "14"
+				DefaultButton "1"
+				Value
+				Method
+				SetFocus "0"
+				EndDialog "1"
+			}
+		}
+	}
+	zg_Sib5Version "5000"
+	dlg_fResetClefs "1"
+	dlg_fUnlockFormat "1"
+	dlg_fOptimizeStaves "1"
+	TrueFalseAsNumber "(flag) {
+// arrays do not like the values True and False. 
+// For True substitute 1, and 0 for False
+
+if (flag)
+{
+	return 1;
+}
+return 0;}"
+	_DefaultsFormatError "Format of preferences is incorrect; probably due to internal plug-in format change. Using built-in defaults."
+	g_valPreferencesOpen "-1"
+	zg_PreferencesVersionNumber "020000"
+	OpenPreferences "() {
+// set g_valPreferencesOpen if ok, -1 otherwise
+
+strName = '' & _PluginMenuName;
+g_valPreferencesOpen = Preferences.Open(strName, zg_PreferencesVersionNumber);
+
+return g_valPreferencesOpen;}"
+	GetPreferences "() {
+
+
+// get preferences from database if available, otherwise use global defaults
+
+if (g_valPreferencesOpen < 2)  // g_valPreferencesOpen is return value from ptrPreferences.Open. 2 = Preferences found
+{
+	// trace('GetOptions - no preferences file found, use defaults - open returns ' & g_valPreferencesOpen);
+	return -1;
+}
+
+ver = Preferences.GetKey('Version');
+//trace('GetOptions ver, zg_VersionNumber, zg_VersionSavedPreferencesMin = '  & ver & ', ' & zg_VersionNumber & ', ' &  zg_VersionSavedPreferencesMin);
+if (ver = Preferences.VOID)  // something wrong, just clear without asking
+{
+	Preferences.RemoveAllIds();  // removes all preferences for current plugin. 
+	return -1;
+}
+
+if (ver > zg_VersionNumber)
+{
+	MyMessageBox(_DefaultsFormatError);
+	return -1;	
+}
+
+dlg_fResetClefs = 0 + GetPrefKeyNoVoid('fResetClefs', (TrueFalseAsNumber(dlg_fResetClefs)));
+dlg_fUnlockFormat = 0 + GetPrefKeyNoVoid('fUnlockFormat', (TrueFalseAsNumber(dlg_fUnlockFormat)));
+dlg_fOptimizeStaves = 0 + GetPrefKeyNoVoid('fOptimizeStaves', (TrueFalseAsNumber(dlg_fOptimizeStaves)));
+dlg_fRemoveForcedAccid = 0 + GetPrefKeyNoVoid('fRemoveForcedAccid', (TrueFalseAsNumber(dlg_fRemoveForcedAccid)));
+dlg_fFixBadInitialfKS = 0 + GetPrefKeyNoVoid('fFixBadInitialfKS', (TrueFalseAsNumber(dlg_fFixBadInitialfKS)));
+
+dlg_fResetStaffSpacing = 0 + GetPrefKeyNoVoid('fResetStaffSpacing', (TrueFalseAsNumber(dlg_fResetStaffSpacing)));
+dlg_fResetPosition = 0 + GetPrefKeyNoVoid('fResetPosition', (TrueFalseAsNumber(dlg_fResetPosition)));
+dlg_fResetDesign = 0 + GetPrefKeyNoVoid('fResetDesign', (TrueFalseAsNumber(dlg_fResetDesign)));
+
+dlg_fProcessEntireScore = 0 + GetPrefKeyNoVoid('fProcessEntireScore', (TrueFalseAsNumber(dlg_fProcessEntireScore)));
+dlg_fProcessSelection = 0 + GetPrefKeyNoVoid('fProcessSelection', (TrueFalseAsNumber(dlg_fProcessSelection)));
+
+return 1;
+}"
+	SavePreferences "() {
+
+// store these in the central preferences file using Hans-Christoph's Preferences library                                          
+
+if (g_valPreferencesOpen < 0)  // g_valPreferencesOpen is return value from ptrPreferences.Open. > = 0 means options can be written
+{                                                                                                                                  
+ 	return False;                                                                                                                    
+} 
+
+Preferences.SetKey('Version', 0 + zg_VersionNumber); 
+Preferences.SetKey('fResetClefs', TrueFalseAsNumber(dlg_fResetClefs));
+Preferences.SetKey('fUnlockFormat', TrueFalseAsNumber(dlg_fUnlockFormat));
+Preferences.SetKey('fOptimizeStaves', TrueFalseAsNumber(dlg_fOptimizeStaves));
+Preferences.SetKey('fRemoveForcedAccid', TrueFalseAsNumber(dlg_fRemoveForcedAccid));
+Preferences.SetKey('fFixBadInitialfKS', TrueFalseAsNumber(dlg_fFixBadInitialfKS));
+
+Preferences.SetKey('fResetStaffSpacing', TrueFalseAsNumber(dlg_fResetStaffSpacing));
+Preferences.SetKey('fResetPosition', TrueFalseAsNumber(dlg_fResetPosition));
+Preferences.SetKey('fResetDesign', TrueFalseAsNumber(dlg_fResetDesign));
+
+Preferences.SetKey('fProcessEntireScore', TrueFalseAsNumber(dlg_fProcessEntireScore));
+Preferences.SetKey('fProcessSelection', TrueFalseAsNumber(dlg_fProcessSelection));
+
+return True;  
+}"
+	CleanupPreferences "() {
+if (g_valPreferencesOpen >= 0)
+{
+	Preferences.Close();
+}
+
+g_valPreferencesOpen = -1;  // reset
+}"
+	GetPrefKeyNoVoid "(strKey, strDefaultValue) {
+
+
+// this consolidates the checking for existing keys
+
+// strDefaultValue is typically from a global. The caller must make it
+// local before calling here or things go awry
+
+// this deals entirely with strings. For numeric keys the caller should cast the
+// result to a number
+
+temp = '' & Preferences.GetKey(strKey);
+//trace('GPKNV temp = ' & temp);
+if (temp != Preferences.VOID)  // if there is no value in the DB use defaults
+{
+	strRet = temp;
+}
+else
+{
+    strRet = strDefaultValue;
+}
+
+//trace('GPKNV ret = ' & strRet);
+return strRet;}"
+	dlg_fProcessEntireScore "true"
+	dlg_fProcessSelection "0"
+	dlg_fRemoveForcedAccid "1"
+	_msgNumClefs "Number of clefs repositioned: "
+	_msgNumAccidentals "Number of forced accidentals removed: "
+	_msgRespacing " Respacing..."
+	_Bar "bar "
+	GetNumBars "(selection) {
+// if the option for all score was chosen the selection will already show this.
+
+if (selection.IsPassage)
+{
+	numBars = (selection.LastBarNumber - selection.FirstBarNumber + 1) * (selection.BottomStaff - selection.TopStaff + 1);
+}
+else
+{
+	numBars = 0;
+	for each Bar b in selection
+	{
+		numBars = numBars + 1;
+	}
+}
+
+//trace('GNB numBars: ' & numBars);
+return numBars;}"
+	_msgProcessing " Processing bars..."
+	_msgCompleted "Tidying complete."
+	FixKeySigs "(score, selection) {
+// We are dealing here with 2 scenarios:
+// 1. The Photoscore scenario where all staves are one-staff only and the initial system ks is C major
+// 2. Some other origin where there are no single staff ks and the ks is the same for all staves but the system ks is different
+
+//a. Get the number of one-staff-only staves
+
+numStavesTotal = score.StaffCount;
+numOneStaff = NumOneStaffOnlyKS(score);
+if (numOneStaff = numStavesTotal)
+{
+	return FixKeySigsOneStaff(score, selection);
+}
+else
+{
+	if (numOneStaff = 0)
+	{
+		return FixKeySigsNoSingleStaffKS(score, selection);
+	}
+}
+
+return False;  // nothing changed
+
+
+
+}"
+	_msgMultipleOneStaffKS "The score had multiple single-staff key signatures that were not C major, so no change was made to the system key signature. Please review the key signatures manually."
+	_msgKsFixed "Inconsistent initial key signatures detected. Initial system key signature was changed to: "
+	_msgKsNotFixed "No changes were made to the initial system key signature."
+	FixKeySigsOneStaff "(score, selection) {
+// Photoscore sets all initial key sigs to be 1 staff only. This can leave the system staff different (C major). So check if all
+// staves have one staff only initial ks, and if they do and all notation staves (non TAB) have the same KS, set the system KS to that value.
+// TAB staves seem to be set to C major regardless so skip them. Unpitched percussion is the same.
+
+// So here is what I am going to do. I only add a system key sig if all the staves have one staff only initial key signatures.
+// If all the staves were C major, I set the ks to C major
+// If all staves that are not C major have the same key sig, then apply that key sig.
+// There might be some screwy case where there is a non C major key sig applied where it should not be, but I think it highly unlikely.
+// To be totally sure one would have to look very closely to see if pitched percussion or horns without key etc were set up approproately, and I doubt
+// Photoshop is that fastidious, so I think that if the non C ks are the same, it is a safe bet.
+// If there are multiple non C ks, do not change but give a warning
+
+// this ignores the selection and works on all staves
+
+// we should not get if all the ks are not one staff only, but leave the check just in case the code gets reused. bz
+
+sharpsFirstNonCMajor = -99;
+majorFirstNonCMajor = -99;
+
+fAllKSSameSharpMajor = True;
+
+for each Staff s in score // does not pick up system staff
+{
+	ks = s.InitialKeySignature;
+	if (ks.IsOneStaffOnly = False)
+	{
+		return False;  // must all be one staff only to update
+	}
+	
+	if ((ks.Sharps != 0) or (ks.Major = False))
+	{
+		if (sharpsFirstNonCMajor = -99)
+		{
+			sharpsFirstNonCMajor = ks.Sharps;
+			majorFirstNonCMajor = ks.Major;
+		}
+
+		if ((ks.Sharps != sharpsFirstNonCMajor) or (ks.Major != majorFirstNonCMajor))
+		{
+			fAllKSSameSharpMajor = False;
+		}
+	}
+}
+
+// Now we can one in several states. We know that all staves had one staff only key sigs:
+
+// 1. All staves were C major, so sharpsFirstNonCMajor will be -99. Set system ks to C major
+// 2. We had multiple non C major ks, so fAllKSSameSharpMajor will be false. Give warning, do not set ks
+// 3. We had a single non C major ks. Set system ks to that value in sharpsFirstNonCMajor, majorFirstNonCMajor
+
+// do step 2 first
+
+if (fAllKSSameSharpMajor = False)
+{
+	MyMessageBox(_msgMultipleOneStaffKS);
+	return False;
+}
+
+sharps = 0;
+major = True;
+
+if (sharpsFirstNonCMajor != -99)
+{
+	sharps = sharpsFirstNonCMajor;
+	major = majorFirstNonCMajor;
+}
+
+barFirst = score.NthStaff(1).NthBar(1);
+barFirst.AddKeySignature(0, sharps, major);
+return True;
+
+
+
+}"
+	FixKeySigsNoSingleStaffKS "(score, selection) {
+// This deals with an odd scenario where there are no one-staff-only key sigs
+// which we test for before coming here, and all the initial key sigs
+// for the staves are the same key, but they do not match the system staff initial key sig.
+// If that happens, force the system key sig to match that of the staves.
+// If the staff key sigs are not all the same something is truly weird
+// put up a message but do not change anything
+
+staffFirst = score.NthStaff(1);
+ksFirst = staffFirst.InitialKeySignature;
+
+sharpsFirst = ksFirst.Sharps;
+majorFirst = ksFirst.Major;
+
+fAllKSSameSharpMajor = True;
+
+for each Staff s in score // does not pick up system staff
+{
+	ks = s.InitialKeySignature;
+	
+	if ((ks.Sharps != sharpsFirst) or (ks.Major != majorFirst))
+	{
+		fAllKSSameSharpMajor = False;
+	}
+}
+
+// Now we can one in several states. We know that all staves had one staff only key sigs:
+
+// 1. We had multiple ks, so fAllKSSameSharpMajor will be false. Give warning, do not set ks
+// 2. We had a single ks. If that ks is different than the system ks, set system ks to that value in sharpsFirst, majorFirst
+
+// do step 1 first
+
+if (fAllKSSameSharpMajor = False)
+{
+	MyMessageBox(_msgMultipleKSNotOneStaff);
+	return False;
+}
+
+ksSys = score.SystemStaff.InitialKeySignature;
+if ((ksSys.Sharps != sharpsFirst) or (ksSys.Major != majorFirst))
+{
+	barFirst = score.NthStaff(1).NthBar(1);
+	barFirst.AddKeySignature(0, sharpsFirst, majorFirst);
+	return True;
+}
+
+return False;  // normal state
+
+
+
+}"
+	_msgMultipleKSNotOneStaff "The staves in the score have multiple non-one-staff-only initial key signatures, which indicates a problem. No change was made to the system key signature. Please review the key signatures manually."
+	NumOneStaffOnlyKS "(score) {
+numOneStaffOnly = 0;
+
+for each Staff s in score // does not pick up system staff
+{
+	ks = s.InitialKeySignature;
+	if (ks.IsOneStaffOnly)
+	{
+		numOneStaffOnly = numOneStaffOnly + 1;
+	}
+}
+
+return numOneStaffOnly;}"
+	dlg_fFixBadInitialfKS "1"
+	dlg_fResetStaffSpacing "1"
+	dlg_fResetPosition "1"
+	dlg_fResetDesign "0"
+	ProcessSelectionOld "(score, selection) {
+// effectively unlock format, reset note spacing, and reset staff spacing above and below
+// at the end repace each selected bar once in the system staff
+
+// 27 April 2014 bobz. Add optimize staves and reset design/position. require a passage sel for optimize staves.
+
+numBarsAll = GetNumBars(selection); // useful for progress bars. All the bars in the selection
+
+trace(_PluginMenuName & ' ...');
+trace (' ');
+
+arsBar = CreateSparseArray();
+
+if (dlg_fResetClefs)
+{
+	ars = CreateSparseArray();
+	arrVals = CreateArray();
+
+	for each Clef clef in selection
+	{
+		ars.Push(clef);
+	}
+
+	// we were crashing on score close after adding then deleting a clef in the same loop, so now we gather data and delete the clefs in one
+	// loop, and create clefs from the saved data in another. This appears to work. Daniel said there was an undo problem showing up in the
+	// other mechanism, and they will look at it someday. This at least works. bobz
+
+	while (ars.NumChildren > 0)
+	{
+		clef = ars.Pop();
+		str = clef.ParentBar.ParentStaff.StaffNum & ',' & clef.ParentBar.BarNumber & ',' & clef.Position & ',' & clef.ConcertClefStyleId & ',' &  clef.TransposingClefStyleId;
+		arrVals[arrVals.NumChildren] = str;
+		clef.Delete();
+	}
+	
+	for i = 0 to arrVals.NumChildren
+	{
+		arr = SplitString(arrVals[i], ',');
+		staff = score.NthStaff(arr[0]);
+		bar = staff.NthBar(arr[1]);
+		pos = 0 + arr[2];
+		strIdConcert = '' & arr[3];
+		strIdTrans = '' & arr[4];
+
+		//trace('PS str, pos, idC, idT: ' & arrVals[i] & ',' & pos & ',' & strIdConcert & ',' & strIdTrans);
+		clefNew = bar.AddClef(pos, strIdConcert, strIdTrans);
+		arsBar[bar.BarNumber] = bar; // will overwrite so only 1 bar per barnumber will be saved
+	}
+	
+	trace(_msgNumClefs & arrVals.NumChildren);
+}
+
+fKsFixed = False;
+if (dlg_fFixBadInitialfKS)
+{
+	fKsFixed = FixKeySigs(score, selection);
+}
+
+// do one loop through all bars with a progress bar
+// ideally, unlock only needs to look at bars on 1 instrument, but the amount of work it takes to figure out which bar (e.g., in a non passage selection)
+// is not enough less than looking at all of them to be worth the effort.
+
+if ((dlg_fUnlockFormat) or (dlg_fRemoveForcedAccid))
+{
+	iBarCur = 0;
+	Sibelius.CreateProgressDialog(_PluginMenuName & _msgProcessing, 1, numBarsAll); 
+	countAccid = 0;
+	for each Bar bar in selection  // could hit bars multiple times. No harm done.
+	{
+		continue = Sibelius.UpdateProgressDialog(iBarCur, _Bar & iBarCur & ' / ' & numBarsAll);
+		if (continue = False)
+		{
+			Sibelius.DestroyProgressDialog();
+			return False;
+		}
+		iBarCur = iBarCur + 1;
+
+		if (dlg_fUnlockFormat)
+		{
+			if (bar.BreakType != Default)
+			{
+				bar.BreakType = Default;
+				arsBar[bar.BarNumber] = bar; // will overwrite so only 1 bar per barnumber will be saved
+			}
+		}
+
+		// Jeremy's code
+
+		if (dlg_fRemoveForcedAccid)
+		{
+			countInBar = 0;
+			for each NoteRest nr in bar
+			{
+				for each n in nr
+				{
+					if (n.AccidentalStyle = 2) // 2 is cautionary, 0 is normal
+					{
+						n.AccidentalStyle = 0;
+						countInBar = countInBar + 1;
+					}
+				}
+			}
+
+			countAccid = countAccid + countInBar;
+			if (countInBar > 0)
+			{
+				arsBar[bar.BarNumber] = bar; // will overwrite so only 1 bar per barnumber will be saved
+			}
+		}
+	}
+
+	if (dlg_fRemoveForcedAccid)
+	{
+		trace(_msgNumAccidentals & countAccid);
+	}
+
+	if (dlg_fFixBadInitialfKS)
+	{
+		if (fKsFixed = False)
+		{
+			trace(_msgKsNotFixed);
+		}
+		else
+		{
+			strTextKS = score.SystemStaff.InitialKeySignature.AsText;
+			trace(_msgKsFixed & strTextKS);
+		}
+	}
+
+	Sibelius.DestroyProgressDialog();
+}
+
+
+if (dlg_fOptimizeStaves) // this can affect unselected staves. If optimize do not reset before/after
+{
+	score.OptimizeStaffSpacing(selection.TopStaff, selection.BottomStaff, selection.FirstBarNumber, selection.LastBarNumber);
+}
+else
+{
+	if (dlg_fResetStaffSpacing) // this can affect unselected staves. Change is applied to entire score
+	{
+		for each Staff s in score
+		{
+			s.ResetSpaceAroundStaff(True, True); 
+		}
+	}
+}
+
+
+if ((dlg_fResetDesign) or (dlg_fResetPosition))
+{
+	for each obj in selection
+	{
+		if ((obj != null) and (IsObject(obj))) // generic validity check
+		{
+			if (dlg_fResetDesign)
+			{
+				obj.ResetDesign();
+			}
+
+			if (dlg_fResetPosition)
+			{
+				obj.ResetPosition(True, True);
+			}
+		}
+	}
+}
+
+numBars = 0;
+for each Bar b in selection)
+{
+	numBars = numBars + 1;
+}
+
+// respace once per bar in range, just in one staff
+
+arsBarUnique = arsBar.ValidIndices;
+
+numBarsUnique = arsBarUnique.NumChildren;
+Sibelius.CreateProgressDialog(_PluginMenuName & _msgRespacing, 1, numBarsUnique); 
+for i = 0 to numBarsUnique
+{
+	continue = Sibelius.UpdateProgressDialog(i, _Bar & i & ' / ' & numBarsUnique);
+	if (continue = False)
+	{
+		Sibelius.DestroyProgressDialog();
+		return False;
+	}
+
+	j = arsBarUnique[i];
+	bar = arsBar[j];
+	//trace('PS j, barnumber: ' & j & ', ' & bar.BarNumber);
+	bar.Respace();
+}
+
+Sibelius.DestroyProgressDialog();
+trace(_msgCompleted);
+return True;
+
+}"
+	dlg_fDoNotShowDialog "False"
+}

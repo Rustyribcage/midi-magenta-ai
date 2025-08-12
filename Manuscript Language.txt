@@ -1,0 +1,480 @@
+nvaluable source of help when writing new plug-ins. To subscribe, go to http://avid-listsrv1.avid.com/mailman/listinfo/plugin-dev
+
+Representation of a Score 
+A score is treated as a hierarchy: each score contains 0 or more staves; each staff contains bars ( though every staff contains the same number of bars ); and each bar contains " bar objects. " Clefs, text and chords are all different types of bar objects. 
+1 Specify which staff you want ( and put it in a variable ): staff = newscore. NthStaff ( 1 ). 
+2 Specify which bar in that staff you want ( and put it in a variable ): bar = staff. NthBar ( 1 ); finally you tell the bar to add the text: bar. AddText ( 0, text, " Technique " ). 
+3 Specify the name ( or index number- see Text styles on page 141 ) of the text style to use ( and it has to be a staff text style, because we're adding the text to a staff ). 
+Sibelius ManuScript Language Tutorial 
+12 
+Notice that bars and staves are numbered from 1 upwards; in the case of bars, this is irrespective of any bar number changes that are in  the score, so the numbering is always unambiguous. In the case of staves, the top staff is no.1, and all staves are counted, even if they’re  hidden. Thus a particular staff has the same number wherever it appears in the score. 
+The AddText method for bars is documented later, but the first parameter it takes is a rhythmic position in the bar. Each note in a bar  has a rhythmic position that indicates where it is (at the start, one quarter after the start, etc.), but the same is true for all other objects  in bars. This shows where the object is attached to, which in the case of Technique text is also where the left hand side of the text goes.  Thus to put our text at the start of the bar, we used the value 0. To put the text a quarter note after the start of the bar, use 256 (the units  are 1024th notes, so a quarter is 256 units): 
+bar.AddText(256,text,"Technique"); 
+To avoid having to use obscure numbers like 256 in your program, there are predefined variables representing different note values  (which are listed later), so you could write: 
+bar.AddText(Quarter,text,"Technique"); 
+or to be quaint you could use the British equivalent: 
+bar.AddText(Crotchet,text,"Technique"); 
+For a dotted quarter, instead of using 384 you can use another predefined variable: 
+bar.AddText(DottedQuarter,text,"Technique"); 
+or add two variables: 
+bar.AddText(Quarter+Eighth,text,"Technique"); 
+This is much clearer than using numbers. 
+The System Staff 
+As you know from using Sibelius, some objects don’t apply to a single staff but to all staves. These include titles, tempo text, rehearsal  marks and special barlines; you can tell they apply to all staves because (for instance) they get shown in all the instrumental parts. 
+All these objects are actually stored in a hidden staff, called the system staff. You can think of it as an invisible staff which is always  above the other staves in a system. The system staff is divided into bars in the same way as the normal staves. So to add the title “Potato”  to our score we’d need the following code in our plug-in: 
+sys = newscore.SystemStaff; // system staff is a variable bar = sys.NthBar(1); bar.AddText(0,"POTATO SONG","Subtitle"); 
+As you can see, SystemStaff is a variable you can get directly from the score. Remember that you have to use a system text style (here  Subtitle is used) when putting text in a bar in the system staff. A staff text style like Technique won’t work. Also, you have to specify  a bar and position in the bar; this may seem slightly superfluous for text centered on the page as titles are (though in reality even this  kind of page-aligned text is always attached to a bar), but for Tempo and Metronome mark text they are obviously required. 
+Representation of Notes, Rests, Chords, and Other Musical Items 
+Sibelius represents rests, notes and chords in a consistent way. A rest has no noteheads, a note has 1 notehead
+
+x = 2
+Sibelius.MessageBox("1 + 1 = " & x);
+output = 1 + 1 = 2
+
+### String Concatenation and Variable Examples
+
+**Basic String Concatenation:**
+```manuscript
+name = "John"
+age = 25
+Sibelius.MessageBox("Hello " & name & ", you are " & age & " years old");
+// Output: "Hello John, you are 25 years old"
+
+price = 19.99
+Sibelius.MessageBox("The price is $" & price);
+// Output: "The price is $19.99"
+```
+
+**Variable Manipulation:**
+```manuscript
+a = 5
+b = 3
+result = a + b
+Sibelius.MessageBox(a & " + " & b & " = " & result);
+// Output: "5 + 3 = 8"
+```
+
+**Important Notes:**
+- Use `&` for string concatenation (not `+`)
+- Variables don't need type declaration
+- String concatenation works with numbers automatically
+- Always use `&` to join strings and variables
+
+### Key Commands in ManuScript
+
+1. **RemoveAllScopes()**: Erases all local keys and arrays from all scopes and deletes all scopes, returning the database to an undefined state.
+
+2. **GetCurrentScope()**: Retrieves the name of the currently active scope, returning an empty string if in an undefined scope.
+
+3. **GetListOfScopes(myarray)**: Fills `myarray` with a list of all known scope names, returning the size of the list.
+
+4. **Trace(tracelevel)**: Sets the level of tracing for debugging purposes (0 for no trace, up to 30 for full trace).
+
+5. **TraceData()**: Outputs a full dump of the data in the `ThisData` array to the trace window, regardless of the current trace level.
+
+6. **GetFilename()**: Returns the full filename of the preferences database, including its path.
+
+7. **Editor()**: Invokes the interactive plug-in editor (deprecated for direct calls from plug-ins).
+
+8. **Preferences.Open("plugin_name", "version")**: Opens the preferences database for a specific plug-in and version.
+
+9. **Preferences.GetKey("key_name")**: Retrieves the value associated with a specific key from the preferences database.
+
+10. **Preferences.SetKey("key_name", value)**: Writes a new value to a specific key in the preferences database.
+
+11. **Preferences.Close()**: Closes the preferences database, saving any changes made.
+
+### Summary
+
+These commands cover essential operations for managing scopes, debugging, and handling preferences in Sibelius using ManuScript. Understanding these will help you effectively code and manipulate data within the unique syntax of this language. If you need further details or examples for any specific command, feel free to ask!
+
+Absolutely! Here are some additional common and practical commands in ManuScript that you might find useful:
+
+### More Useful Commands
+
+1. **Sibelius.MessageBox("text")**: Displays a message box with the specified text, useful for debugging or providing user feedback.
+
+2. **utils.SortArrayNumeric(arr, showProgress)**: Sorts an array in ascending numeric order, with an option to show a progress bar.
+
+3. **utils.SplitTuplet(tuplet, splitPoint)**: Splits a Tuplet object at a specified point, which can be helpful for adjusting nested tuplets.
+
+4. **utils.StartComponentManager(componentName, callbackFunc)**: Initiates a component manager that returns an array of filenames from a specified directory, allowing for organized file management.
+
+5. **utils.SubtractFractions(x, y)**: Subtracts one fraction from another, returning the result as an array, which is useful for musical calculations.
+
+6. **utils.UpperCase(str)**: Converts a string to uppercase, which can be helpful for formatting text.
+
+7. **score.GetVersions()**: Retrieves the version history of a score, allowing access to different versions for comparison or restoration.
+
+8. **score.AddVersion(name, comment)**: Adds a new version of the score with an optional name and comment, useful for tracking changes.
+
+9. **score.DeleteNthVersion(n)**: Deletes a specific version of the score, helping manage version history.
+
+10. **score.GetNthVersion(n)**: Retrieves a specific version object from the version history.
+
+### Summary
+
+These commands enhance your ability to manipulate data, manage scores, and provide user interactions in Sibelius. They are practical for various tasks, from sorting data to managing version histories. If you need more details or examples on any of these, just let me know!
+
+Sure! Here are some more useful commands in ManuScript that can enhance your coding experience:
+
+Additional Commands
+GetNthComment(n): Retrieves the n-th comment associated with a score version, useful for tracking notes or changes.
+AddComment(text): Adds a new comment to the current version with the specified text, great for documentation.
+OpenAndReturnScore(): Opens a specific version of the score in Sibelius and returns its Score object, facilitating easy access to different versions.
+Close(): Closes all currently open views of the score, helping to tidy up the workspace.
+GetNthVersion(n): Similar to retrieving comments, this gets the n-th version of the score, useful for version control.
+InstrumentChange(): Changes the instrument for a specific part or staff, which is essential for managing orchestration.
+AddBarNumber(): Adds bar numbers to a score, aiding in navigation and reference.
+SetKeySignature(): Sets the key signature for a score or specific staff, important for musical accuracy.
+AddRehearsalMark(): Inserts a rehearsal mark at the current position, useful for performance preparation.
+SetTimeSignature(): Changes the time signature for a score or staff, crucial for defining the rhythmic structure.
+AddText(): Inserts text at a specified location in the score, useful for adding annotations or lyrics.
+SetTempo(): Sets the tempo for the score or specific sections, important for performance.
+GetCurrentSelection(): Retrieves the currently selected objects in the score, allowing for targeted operations.
+SelectAll(): Selects all objects in the score, which can be useful for batch operations.
+DeleteSelected(): Deletes all currently selected objects, streamlining cleanup tasks.
+MoveObject(): Moves an object to a specified position, useful for layout adjustments.
+Copy(): Copies selected objects to the clipboard, enabling easy duplication.
+Paste(): Pastes objects from the clipboard to the current location, facilitating quick edits.
+Undo(): Reverts the last action taken, essential for error correction.
+Redo(): Reapplies the last undone action, useful for refining changes.
+
+Additional Commands
+SetStaffVisibility(): Controls the visibility of a staff, allowing for cleaner layouts by hiding unnecessary staves.
+AddGraphic(): Inserts a graphic element into the score, which can be useful for adding logos or images.
+SetBarlineStyle(): Changes the style of barlines (e.g., dashed, double), important for engraving.
+AddDynamics(): Inserts dynamic markings at the selected position, enhancing expressive performance.
+SetArticulation(): Applies specific articulations (like staccato or accents) to selected notes, crucial for detailed musical expression.
+ChangeInstrument(): Switches the instrument for a selected part, essential for orchestration changes.
+AddTuplet(): Creates a tuplet (like triplets or quintuplets) in the score, important for complex rhythms.
+ResetLayout(): Resets the layout of the score to default settings, useful for troubleshooting formatting issues.
+ShowHide(): Toggles the visibility of certain elements, helping to focus on specific parts of the score.
+ExportToPDF(): Exports the current score to a PDF file, great for sharing and printing.
+SetClef(): Changes the clef for a specific staff, essential for different instrument notation.
+AddSlur(): Creates a slur between selected notes, important for phrasing.
+SetPageLayout(): Adjusts the layout settings for the score pages, which can help with overall presentation.
+AddRehearsalMark(): Inserts a rehearsal mark at the current position, useful for performance cues.
+GetNoteValue(): Retrieves the note value of a selected note, important for musical calculations.
+Transpose(): Transposes selected notes or sections by a specified interval, useful for changing keys.
+SetChordSymbol(): Adds or modifies chord symbols above the staff, important for harmonic clarity.
+InsertBar(): Inserts a new bar at the current position, useful for extending the score.
+DeleteBar(): Deletes a specified bar from the score, helping with cleanup.
+SaveScore(): Saves the current score, ensuring that changes are not lost.
+SetInstrumentName(): Sets the name of the instrument for a specific staff, which is important for clarity in orchestration.
+AddTextStyle(): Creates a new text style for annotations or lyrics, enhancing the visual presentation.
+GetTempo(): Retrieves the current tempo setting for the score, useful for checking performance settings.
+SetPlaybackDevice(): Specifies the playback device for sound output, important for audio settings.
+AddFingering(): Inserts fingering indications for instruments like guitar or piano, aiding performers.
+ResetStaffSpacing(): Resets the spacing of staves to default settings, helping with layout adjustments.
+GetSelectedNotes(): Retrieves the notes currently selected, allowing for operations on specific notes.
+AddPedalMarking(): Inserts pedal markings for piano or other instruments, crucial for performance instructions.
+SetArticulationStyle(): Changes the style of articulations applied to notes, enhancing musical expression.
+ExportToMIDI(): Exports the score as a MIDI file, useful for sharing and further editing in DAWs.
+Sure! Here are some additional commands in ManuScript that we haven't discussed yet:
+SetDynamicMarking(): Applies dynamic markings (like forte or piano) to selected notes, enhancing expressive performance.
+AddGlissando(): Inserts a glissando between notes, useful for string instruments and vocal parts.
+SetNoteheadStyle(): Changes the style of noteheads for selected notes, allowing for visual differentiation.
+AddScoreTitle(): Sets the title of the score, important for identification and presentation.
+GetScoreInfo(): Retrieves metadata about the score, such as title, composer, and instrumentation.
+AddArticulation(): Applies specific articulations to selected notes, aiding in musical expression.
+SetPageSize(): Adjusts the page size for the score, which can help with printing and layout.
+AddTimeSignature(): Inserts a time signature at the current position, essential for rhythmic structure.
+GetCurrentTempo(): Retrieves the current tempo setting for playback, useful for performance adjustments.
+SetRehearsalMark(): Defines the position and style of rehearsal marks in the score, facilitating organization.
+AddTuplet(): Creates a tuplet (like triplets or quintuplets) for selected notes, essential for complex rhythms.
+SetBarlineType(): Changes the type of barline (e.g., single, double, dashed) at a specified position.
+AddKeySignature(): Inserts a key signature at the current position, important for defining the tonal center.
+SetArticulationPosition(): Adjusts the position of articulations relative to notes, enhancing clarity.
+AddInstrumentChange(): Inserts an instrument change within the score, useful for multi-instrument arrangements.
+SetTextAlignment(): Changes the alignment of text elements (e.g., left, center, right), improving layout.
+GetSelectedBars(): Retrieves the currently selected bars, allowing for batch operations on specific sections.
+AddCrescendo(): Inserts a crescendo marking, indicating a gradual increase in volume.
+SetStaffSize(): Adjusts the size of the staff, which can help with readability and layout.
+ExportToMusicXML(): Exports the score as a MusicXML file, facilitating sharing with other notation software.
+AddTrill(): Inserts a trill marking between two notes, enhancing musical ornamentation.
+SetTempoMarking(): Applies a specific tempo marking (like "Allegro") to the score, guiding performance speed.
+AddDynamicsText(): Inserts dynamic text (like "piano" or "forte") at a specified location in the score.
+GetInstrumentList(): Retrieves a list of available instruments in the score, useful for orchestration.
+AddGraphicElement(): Inserts a graphic element (like a shape or line) into the score for visual emphasis.
+SetPageMargins(): Adjusts the margins for the score pages, which can help with printing layout.
+AddLyrics(): Inserts lyrics under selected notes, essential for vocal scores.
+GetSelectedDynamics(): Retrieves dynamic markings currently selected, allowing for batch adjustments.
+AddRehearsalNumber(): Inserts a numbered rehearsal mark at the current position, useful for performance organization.
+ChangePlaybackSpeed(): Adjusts the playback speed for audio playback, useful for practice.
+Sure! Here are a few more commands in ManuScript that we haven't discussed yet:
+
+Additional Commands
+AddAccidental(): Inserts an accidental (like sharp or flat) for selected notes, crucial for musical accuracy.
+SetNoteColor(): Changes the color of selected notes, useful for visual differentiation.
+GetPlaybackSettings(): Retrieves current playback settings, helping to manage audio preferences.
+AddChordSymbol(): Inserts a chord symbol at the current position, important for harmonic context.
+SetTextStyle(): Applies a specific text style to selected text elements, enhancing visual consistency.
+AddSystemBreak(): Inserts a break in the system, allowing for better layout control.
+SetInstrumentSound(): Changes the sound associated with a specific instrument, important for playback.
+AddTremolo(): Inserts a tremolo marking for selected notes, enhancing performance expression.
+GetSelectedObjects(): Retrieves all currently selected objects in the score for targeted operations.
+SetArticulationColor(): Changes the color of articulation markings, improving visual clarity.
+Sure! Here are a few more commands in ManuScript that we haven't discussed yet:
+
+Additional Commands
+AddScoreSummary(): Inserts a summary of the score, which can be useful for documentation.
+SetInstrumentTransposition(): Changes the transposition settings for an instrument, important for accurate notation.
+AddFingerings(): Inserts fingerings for selected notes, aiding performers, especially on string instruments.
+SetRehearsalMarkStyle(): Adjusts the style of rehearsal marks for consistency throughout the score.
+AddMeasureNumbers(): Inserts measure numbers at specified locations, helpful for navigation.
+SetTextFont(): Changes the font of text elements in the score, enhancing readability and aesthetics.
+AddBarRepeat(): Inserts a repeat bar at the current position, essential for indicating repeated sections.
+GetScoreLayout(): Retrieves the current layout settings of the score, useful for adjustments.
+AddArticulationMark(): Applies an articulation mark (like staccato or legato) to selected notes for expressive performance.
+SetPlaybackVolume(): Adjusts the volume level for playback, allowing for better audio control during practice.
+Absolutely! Here are some more commands in ManuScript that we haven't covered yet:
+
+Additional Commands
+AddHarmonic(): Inserts harmonic markings for string instruments, useful for advanced techniques.
+SetClefChange(): Applies a clef change at a specified point in the score, important for instrument transitions.
+AddCoda(): Inserts a coda sign, which is essential for directing performers to specific sections.
+SetTupletBracket(): Adjusts the appearance of tuplet brackets, enhancing clarity in complex rhythms.
+AddNotehead(): Inserts a custom notehead for selected notes, allowing for unique visual representations.
+SetPageOrientation(): Changes the orientation of the score pages (portrait or landscape), useful for printing.
+AddTempoMarking(): Inserts a specific tempo marking at the current position, guiding performance speed.
+GetScoreLength(): Retrieves the total length of the score, helpful for planning performances.
+SetDynamicRange(): Adjusts the dynamic range settings for playback, allowing for nuanced audio control.
+AddGraceNote(): Inserts a grace note before a selected note, enhancing musical expression.
+AddTrillMarking(): Inserts a trill marking for embellishment, enhancing musical ornamentation.
+SetTimeSignatureChange(): Applies a time signature change at a specified point, crucial for rhythmic transitions.
+AddBackgroundGraphic(): Inserts a graphic as a background element, useful for visual branding or thematic scores.
+GetInstrumentRange(): Retrieves the playable range for a specific instrument, aiding in composition.
+AddTuningChange(): Applies a tuning change for string instruments, important for alternate tunings.
+SetNoteSpacing(): Adjusts the spacing between notes for better readability and layout.
+AddInstrumentLabel(): Inserts a label for the instrument at the beginning of a score or part.
+GetSelectedDynamicsRange(): Retrieves the range of dynamic markings currently selected, helpful for adjustments.
+AddVocalPart(): Inserts a new vocal part into the score, essential for choral arrangements.
+SetPerformanceInstructions(): Adds specific performance instructions (like "pizzicato" or "legato") to the score.
+AddMeasureRest(): Inserts a measure rest at the current position, useful for indicating silence.
+SetTextColor(): Changes the color of text elements, enhancing visibility and aesthetics.
+AddBarRepeatSign(): Inserts a repeat sign for bars to indicate repeated sections in the score.
+GetStaffInfo(): Retrieves information about a specific staff, including its properties and settings.
+SetArticulationType(): Changes the type of articulation applied to notes, allowing for varied expression.
+AddFootnote(): Inserts a footnote for additional commentary or information in the score.
+GetSelectedTempoChanges(): Retrieves any tempo changes that are currently selected, helping with adjustments.
+AddFermata(): Inserts a fermata marking over selected notes, indicating a pause.
+SetLayoutOptions(): Adjusts layout options for the score, affecting how elements are displayed.
+AddNotationSymbol(): Inserts specific notation symbols (like a fermata or trill) at the current location.
+AddTupletBracket(): Inserts a bracket for tuplets, enhancing clarity for complex rhythms.
+SetBarlineVisibility(): Controls the visibility of barlines, which can help with layout adjustments.
+AddNotationText(): Inserts specific notation text (like "Da Capo") at the current location.
+GetSelectedArticulations(): Retrieves articulations currently selected, useful for batch editing.
+AddBendMarking(): Inserts a bending marking for string instruments, indicating pitch alterations.
+SetChordDiagram(): Applies a chord diagram for guitar or other instruments, aiding visual clarity.
+GetScoreTitle(): Retrieves the title of the current score, useful for documentation.
+AddCrescendoHairpin(): Inserts a hairpin marking for crescendos or diminuendos, enhancing expressiveness.
+SetInstrumentSoundFont(): Changes the sound font for a specific instrument, important for playback quality.
+AddRehearsalLetter(): Inserts a lettered rehearsal mark at the current position, useful for navigation.
+AddPedalMarking(): Inserts a pedal marking for piano or other instruments, crucial for performance instructions.
+SetNoteVelocity(): Adjusts the playback velocity for selected notes, impacting dynamics during playback.
+AddMeasureNumbering(): Inserts measure numbering at specified locations, helpful for navigation.
+GetSelectedText(): Retrieves any text elements that are currently selected, allowing for editing.
+AddGlissandoLine(): Inserts a glissando line between notes, enhancing musical expression.
+SetStaffVisibility(): Controls the visibility of specific staves, useful for reducing clutter in scores.
+AddTempoChange(): Inserts a tempo change at the current position, important for dynamic performances.
+GetSelectedRests(): Retrieves rests that are currently selected, useful for editing.
+AddStaffLabel(): Inserts a label for the staff, which can help clarify the instrumentation.
+SetPageNumbering(): Adjusts the page numbering format for the score, important for organization.
+AddGraceNote(): Inserts a grace note before a selected note to enhance musical expression.
+SetArticulationPosition(): Adjusts the position of articulations relative to notes for better visibility.
+AddVocalPart(): Inserts a new vocal part into the score, useful for choral arrangements.
+SetInstrumentName(): Changes the name of the instrument for a specific staff, important for clarity.
+AddCodaSign(): Inserts a coda sign in the score to indicate a return to a specific section.
+GetSelectedNotes(): Retrieves the notes currently selected, allowing for targeted operations.
+AddFingering(): Inserts fingering indications for instruments like guitar or piano, aiding performers.
+SetMeasureStyle(): Changes the style of measures (like barlines) for visual consistency.
+AddTextAnnotation(): Inserts a text annotation at the current position for additional context.
+GetScoreMetadata(): Retrieves metadata about the score, such as composer and title.
+Sure! Here are some more commands in ManuScript that we haven't discussed yet:
+
+Additional Commands
+AddHarmonic(): Inserts harmonic markings for string instruments, useful for advanced techniques.
+SetPageLayout(): Adjusts the layout settings for the score pages, which can help with overall presentation.
+AddSlur(): Creates a slur between selected notes, important for phrasing.
+SetTempoChange(): Applies a tempo change at a specified point in the score, crucial for dynamic performances.
+AddInstrumentChange(): Inserts an instrument change within the score, useful for multi-instrument arrangements.
+GetSelectedExpressions(): Retrieves expression markings currently selected, allowing for batch editing.
+AddTimeSignatureChange(): Inserts a time signature change at the current position, important for rhythmic structure.
+SetDynamicMarking(): Applies dynamic markings (like "piano" or "forte") to selected notes, enhancing expressive performance.
+AddBarline(): Inserts a barline at the current position, essential for score organization.
+GetCurrentScore(): Retrieves the currently active score object, useful for general operations.
+AddDynamicChange(): Inserts a dynamic change marking, such as crescendo or diminuendo, at the current position.
+SetMeasureSpacing(): Adjusts the spacing between measures for better visual layout.
+AddInstrumentLabel(): Inserts a label for the current instrument, helping with clarity in orchestration.
+GetSelectedDynamics(): Retrieves dynamic markings that are currently selected, useful for editing.
+AddRehearsalMarking(): Inserts a rehearsal mark at the current position, aiding in performance navigation.
+SetTextAlignment(): Changes the alignment of text elements (left, center, right), improving layout.
+AddNoteheadType(): Applies a specific notehead type to selected notes for visual distinction.
+SetArticulationColor(): Changes the color of articulation markings for better visibility.
+GetTempoMarkings(): Retrieves all tempo markings in the score, useful for adjustments.
+AddVocalLyrics(): Inserts lyrics for vocal parts, essential for choral scores.
+AddTremoloMarking(): Inserts a tremolo marking for selected notes, enhancing expressiveness.
+SetClefType(): Changes the type of clef for a specific staff, crucial for different instruments.
+AddFermataMarking(): Inserts a fermata marking over selected notes to indicate a pause.
+GetSelectedTuplets(): Retrieves tuplets that are currently selected, allowing for focused editing.
+AddTextBox(): Inserts a text box for annotations or comments at the current position.
+SetTieStyle(): Changes the style of ties between notes, important for visual clarity.
+AddGraphic(): Inserts a graphic element, such as an image or shape, into the score.
+GetScoreLength(): Retrieves the total length of the score, useful for planning performances.
+SetPageSize(): Adjusts the page size for the score, which can help with printing.
+AddNotationInstruction(): Inserts specific notation instructions (like "pizz." for pizzicato) at the current location.
+AddTuningChange(): Inserts a tuning change for string instruments, which is important for alternate tunings.
+SetTextStyle(): Applies a specific text style to selected text elements for consistency.
+AddRehearsalNumber(): Inserts a lettered or numbered rehearsal mark at the current position.
+GetSelectedNotesRange(): Retrieves the range of selected notes, useful for batch processing.
+AddBarNumbering(): Automatically adds bar numbers to the score for easier navigation.
+SetArticulationPosition(): Adjusts the position of articulations relative to notes for better clarity.
+AddNoteColor(): Applies color to selected notes for visual differentiation.
+SetDynamicRange(): Adjusts the dynamic range settings for playback, allowing for nuanced audio control.
+AddBarRepeat(): Inserts a repeat sign for bars to indicate repeated sections in the score.
+GetCurrentTempoMarking(): Retrieves the current tempo marking for the score.
+Sure! Here are some more commands in ManuScript that we haven't discussed yet:
+
+Additional Commands
+AddGlissando(): Inserts a glissando marking between notes for expressive playing.
+SetRehearsalMarkPosition(): Adjusts the position of rehearsal marks in the score.
+AddArticulationMark(): Applies specific articulations to selected notes for enhanced expression.
+GetSelectedBarsRange(): Retrieves the range of selected bars, useful for editing sections.
+AddChordSymbol(): Inserts a chord symbol above the staff, important for harmonic guidance.
+SetInstrumentTransposition(): Changes the transposition settings for an instrument.
+AddTextAnnotation(): Inserts a text annotation at the current position for additional context.
+GetStaffHeight(): Retrieves the height of a specific staff, useful for layout adjustments.
+AddMeasureRest(): Inserts a measure rest for indicating silence in the score.
+SetPlaybackTempo(): Adjusts the tempo for playback settings, aiding practice.
+AddHarmonic(): Inserts harmonic markings for string instruments, useful for advanced techniques.
+SetTextFont(): Changes the font of text elements in the score for better readability.
+AddCrescendoHairpin(): Inserts a hairpin marking for crescendos or diminuendos.
+GetSelectedTempoChanges(): Retrieves any tempo changes that are currently selected.
+AddPedalMarking(): Inserts a pedal marking for piano or other instruments.
+SetSystemBreak(): Inserts a system break to control layout.
+AddTie(): Creates a tie between selected notes for phrasing.
+SetNoteheadStyle(): Changes the style of noteheads for selected notes.
+AddDynamicText(): Inserts dynamic text annotations to indicate volume changes.
+GetCurrentSelectionInfo(): Retrieves information about the currently selected objects, useful for targeted operations.
+
+
+ManuScript Flow Control Syntax
+If Statement:
+if (condition) {
+    // code to execute if condition is true
+} else {
+    // code to execute if condition is false
+}
+While Loop:
+while (condition) {
+    // code to execute while condition is true
+}
+For Loop:
+for variable = start to end {
+    // code to execute for each iteration
+}
+Return:
+return value; // exits the function and returns a value
+Notes
+No break or continue: ManuScript does not support these keywords for loop control.
+Indentation: Use consistent indentation for readability.
+If you need more details or examples on any specific aspect, just let me know!ements help you structure your code effectively in ManuScript, similar to how you would in Python. If you have more specific questions or need examples, feel free to ask!
+
+Comments:
+Single-line comments:
+// This is a single-line comment
+Multi-line comments:
+/* This is a 
+   multi-line comment */
+Variable Declaration:
+Declare variables without specifying a type:
+x = 10; // integer
+name = "Sibelius"; // string
+String Concatenation:
+Use & to concatenate strings:
+fullName = firstName & " " & lastName;
+Escape Characters:
+Use \ for escape sequences in strings:
+text = "This is a line break:\nNew line here.";
+Arrays:
+Create an array using:
+myArray = CreateArray();
+myArray[0] = "First Element";
+Functions:
+Define a function:
+function MyFunction() {
+    // code here
+}
+Object Access:
+Access properties or methods of objects using dot notation:
+scoreTitle = score.Title;
+
+In ManuScript, to define a global variable like fret, you would typically do this through the plug-in editor's user interface. Here’s how you can set it up:
+
+Open the Plug-in Editor: In Sibelius, go to File > Plug-ins > Edit Plug-ins.
+Global Data Section: Look for a section labeled "Global Data" or something similar in the editor.
+Add a Global Variable:
+Create a new variable and name it fret.
+Assign a default value if needed (e.g., 0 for an integer).
+Accessing the Variable in Code: Once defined, you can use fret in your code like this:
+fret = 5; // Set the global variable
+Sibelius.MessageBox("Current fret: " & fret); // Access it later
+This way, fret will be accessible across different methods in your plug-in. If you have any more questions about using global variables, feel free to ask!
+
+
+Certainly—here’s a complete example showing how to use the Self._property: mechanism in ManuScript (Sibelius Ultimate’s scripting language) to store and persist numeric global variables across plugin runs:
+
+📄 Example Plugin: Persistent Counter
+manuscript
+Copy
+Edit
+// Plugin Method: Initialize
+Initialize()
+{
+    // Called once at Sibelius startup (optional initialization)
+}
+
+// Plugin Method: Run
+Run()
+{
+    // If globalCounter doesn’t exist yet, initialize it to 0
+    if (Self._property:globalCounter = null) {
+        Self._property:globalCounter = 0;
+    }
+
+    // Read the persisted counter
+    globalCounter = Self._property:globalCounter;
+
+    // Increment it by one
+    globalCounter = globalCounter + 1;
+
+    // Store it back into the persistent property
+    Self._property:globalCounter = globalCounter;
+
+    // Display the current value to user
+    Sibelius.MessageBox("This plugin has run " + globalCounter + " times.", "Run Count");
+}
+
+Store arrays or dictionaries (e.g. CreateDictionary(), CreateArray()).
+
+Maintain structured state like settings, logs, or music objects.
+
+Include a default value setup in the Initialize() method.
+
+I can craft a full template or expand it to suit your plugin’s architecture—just say the word!
+
+To exit a for loop in ManuScript, you would typically use the return statement if you want to exit the entire function that contains the loop. However, if you just want to break out of the loop itself, you won't use return; instead, you would typically use a condition to control when the loop should stop.
+
+Here’s how you might structure it:
+
+Exiting a For Loop
+Using a Condition: You can use an if statement within the loop to check for a condition and then use return to exit the function if needed.
+for x = 1 to 10 {
+    if (x == 5) {
+        return; // Exits the function entirely
+    }
+    // Other code
+}
+Using a Break Equivalent: Since ManuScript doesn't have a direct break statement, you would typically allow the loop to complete its iterations or control it with conditions.
+If you want to stop processing within the loop but continue after it, you can set a flag or use a return statement based on your logic. Let me know if you need more examples or clarification!

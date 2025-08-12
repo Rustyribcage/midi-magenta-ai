@@ -1,0 +1,276 @@
+// Diagnostic version - Add extensive debugging to original structure
+// This will help identify exactly where the original code breaks
+
+// Global variables (same as original)
+var standard_tuning = {
+    1: 64,  // High E
+    2: 59,  // B
+    3: 55,  // G
+    4: 50,  // D
+    5: 45,  // A
+    6: 40   // Low E
+};
+
+var max_fingers = 4;
+
+// Finger assignments
+var finger1 = "1";
+var finger2 = "2";
+var finger3 = "3";
+var finger4 = "4";
+
+// Note name variables
+var notename40, notename41, notename42, notename43, notename44, notename45, notename46, notename47, notename48, notename49;
+var notename50, notename51, notename52, notename53, notename54, notename55, notename56, notename57, notename58, notename59;
+var notename60, notename61, notename62, notename63, notename64, notename65, notename66, notename67, notename68, notename69;
+var notename70, notename71, notename72, notename73, notename74, notename75, notename76, notename77, notename78, notename79;
+var notename80, notename81, notename82, notename83, notename84, notename85, notename86, notename87, notename88, notename89;
+var notename90, notename91, notename92, notename93, notename94, notename95, notename96, notename97, notename98, notename99;
+
+// ===== DIAGNOSTIC FUNCTIONS =====
+
+function DebugPrint(message) {
+    Sibelius.MessageBox("DIAGNOSTIC: " & message);
+}
+
+function CheckSelection() {
+    DebugPrint("=== CHECKING SELECTION ===");
+    
+    if (!sel) {
+        DebugPrint("ERROR: sel is null or undefined");
+        return false;
+    }
+    
+    DebugPrint("sel exists, type: " & typeof(sel));
+    DebugPrint("sel.Count: " & sel.Count);
+    
+    if (sel.Count == 0) {
+        DebugPrint("WARNING: Selection is empty");
+        return false;
+    }
+    
+    DebugPrint("Selection has " & sel.Count & " items");
+    return true;
+}
+
+function CheckBar(bar, barIndex) {
+    DebugPrint("=== CHECKING BAR " & barIndex & " ===");
+    
+    if (!bar) {
+        DebugPrint("ERROR: Bar is null or undefined");
+        return false;
+    }
+    
+    DebugPrint("Bar exists, type: " & typeof(bar));
+    
+    // Check if bar has NoteRestCount property
+    if (typeof(bar.NoteRestCount) == "undefined") {
+        DebugPrint("ERROR: Bar does not have NoteRestCount property");
+        return false;
+    }
+    
+    DebugPrint("Bar.NoteRestCount: " & bar.NoteRestCount);
+    
+    if (bar.NoteRestCount == 0) {
+        DebugPrint("WARNING: Bar has no NoteRests");
+        return false;
+    }
+    
+    return true;
+}
+
+function CheckNoteRest(nr, nrIndex) {
+    DebugPrint("=== CHECKING NOTEREST " & nrIndex & " ===");
+    
+    if (!nr) {
+        DebugPrint("ERROR: NoteRest is null or undefined");
+        return false;
+    }
+    
+    DebugPrint("NoteRest exists, type: " & typeof(nr));
+    
+    // Check if nr has NoteCount property
+    if (typeof(nr.NoteCount) == "undefined") {
+        DebugPrint("ERROR: NoteRest does not have NoteCount property");
+        return false;
+    }
+    
+    DebugPrint("NoteRest.NoteCount: " & nr.NoteCount);
+    
+    if (nr.NoteCount == 0) {
+        DebugPrint("WARNING: NoteRest has no notes");
+        return false;
+    }
+    
+    // Check if nr has Notes property
+    if (typeof(nr.Notes) == "undefined") {
+        DebugPrint("ERROR: NoteRest does not have Notes property");
+        return false;
+    }
+    
+    DebugPrint("NoteRest.Notes exists, type: " & typeof(nr.Notes));
+    
+    return true;
+}
+
+function CheckNote(note, noteIndex) {
+    DebugPrint("=== CHECKING NOTE " & noteIndex & " ===");
+    
+    if (!note) {
+        DebugPrint("ERROR: Note is null or undefined");
+        return false;
+    }
+    
+    DebugPrint("Note exists, type: " & typeof(note));
+    
+    // Check if note has Pitch property
+    if (typeof(note.Pitch) == "undefined") {
+        DebugPrint("ERROR: Note does not have Pitch property");
+        return false;
+    }
+    
+    var pitch = note.Pitch;
+    DebugPrint("Note.Pitch: " & pitch);
+    
+    if (typeof(pitch) != "number") {
+        DebugPrint("ERROR: Note.Pitch is not a number, it's: " & typeof(pitch));
+        return false;
+    }
+    
+    return true;
+}
+
+// ===== ORIGINAL LOGIC WITH DIAGNOSTICS =====
+
+DebugPrint("=== STARTING DIAGNOSTIC SCRIPT ===");
+
+// Check selection first
+if (!CheckSelection()) {
+    DebugPrint("Script terminated due to selection issues");
+    // Exit script
+} else {
+    DebugPrint("Selection is valid, proceeding...");
+    
+    // Original nested loop structure with diagnostics
+    for each Bar bar in sel {
+        var barIndex = 0; // You might need to track this differently
+        
+        DebugPrint("=== ENTERING BAR LOOP ===");
+        
+        if (!CheckBar(bar, barIndex)) {
+            DebugPrint("Skipping bar due to issues");
+            continue;
+        }
+        
+        for each NoteRest nr in bar {
+            var nrIndex = 0; // You might need to track this differently
+            
+            DebugPrint("=== ENTERING NOTEREST LOOP ===");
+            
+            if (!CheckNoteRest(nr, nrIndex)) {
+                DebugPrint("Skipping NoteRest due to issues");
+                continue;
+            }
+            
+            DebugPrint("About to enter note loop with " & nr.NoteCount & " notes");
+            
+            for (var j = 0; j < nr.NoteCount; j++) {
+                DebugPrint("=== ENTERING NOTE LOOP - ITERATION " & j & " ===");
+                
+                try {
+                    DebugPrint("Attempting to get note at index " & j);
+                    var note = nr.Notes[j];
+                    
+                    if (!CheckNote(note, j)) {
+                        DebugPrint("Skipping note due to issues");
+                        continue;
+                    }
+                    
+                    // Now we know the note is valid, proceed with original logic
+                    DebugPrint("Note is valid, getting pitch...");
+                    var midiPitch = note.Pitch;
+                    DebugPrint("MIDI Pitch: " & midiPitch);
+                    
+                    // String assignment logic
+                    DebugPrint("Starting string assignment...");
+                    var stringNumber = 0;
+                    
+                    if (midiPitch >= 40 and midiPitch <= 44) {
+                        stringNumber = 6;
+                        DebugPrint("String 6 assigned");
+                    } else if (midiPitch >= 45 and midiPitch <= 49) {
+                        stringNumber = 5;
+                        DebugPrint("String 5 assigned");
+                    } else if (midiPitch >= 50 and midiPitch <= 54) {
+                        stringNumber = 4;
+                        DebugPrint("String 4 assigned");
+                    } else if (midiPitch >= 55 and midiPitch <= 58) {
+                        stringNumber = 3;
+                        DebugPrint("String 3 assigned");
+                    } else if (midiPitch >= 59 and midiPitch <= 63) {
+                        stringNumber = 2;
+                        DebugPrint("String 2 assigned");
+                    } else if (midiPitch > 63 or midiPitch < 40) {
+                        stringNumber = 1;
+                        DebugPrint("String 1 assigned");
+                    }
+                    
+                    DebugPrint("Final string number: " & stringNumber);
+                    
+                    // Fret calculation
+                    if (stringNumber < 1 or stringNumber > 6) {
+                        DebugPrint("ERROR: Invalid string number, skipping");
+                        continue;
+                    }
+                    
+                    DebugPrint("String number is valid, calculating fret...");
+                    var openPitch = standard_tuning[stringNumber];
+                    var fret = midiPitch - openPitch;
+                    DebugPrint("Open pitch: " & openPitch & ", Fret: " & fret);
+                    
+                    // Finger assignment
+                    var finger_to_use = "";
+                    if (fret == 0) {
+                        finger_to_use = "0";
+                        DebugPrint("Open string, finger 0");
+                    } else if (fret > 0 and fret <= max_fingers) {
+                        var finger_key = "finger" & fret;
+                        finger_to_use = @finger_key;
+                        DebugPrint("Using finger: " & finger_to_use);
+                    } else {
+                        DebugPrint("Fret out of range, no finger");
+                    }
+                    
+                    // Note name assignment
+                    var notename = "notename" & midiPitch;
+                    @notename = finger_to_use;
+                    DebugPrint("Assigned " & notename & " = " & finger_to_use);
+                    
+                    // Add fingering
+                    if (finger_to_use != "") {
+                        DebugPrint("Adding fingering: " & finger_to_use);
+                        try {
+                            AddFingering(finger_to_use);
+                            DebugPrint("Fingering added successfully");
+                        } catch (e) {
+                            DebugPrint("ERROR adding fingering: " & e);
+                        }
+                    } else {
+                        DebugPrint("No fingering to add");
+                    }
+                    
+                    DebugPrint("=== NOTE PROCESSING COMPLETE ===");
+                    
+                } catch (e) {
+                    DebugPrint("ERROR in note processing: " & e);
+                }
+            }
+            
+            DebugPrint("=== NOTEREST LOOP COMPLETE ===");
+        }
+        
+        DebugPrint("=== BAR LOOP COMPLETE ===");
+    }
+    
+    DebugPrint("=== SCRIPT COMPLETE ===");
+} 

@@ -1,0 +1,207 @@
+// Plugin: Label C4, C#4, and example D4 Notes to the Left
+// Author: Your Name / Rustyribcage
+// Description: Automatically assigns fretted note fingering numbers.
+// Will not assign open string 0s since another plugin will handle that, for finer control.
+// The assignments follow stereotypical fingerings, optimized for single melody lines
+// occurring within frets 0–4.
+// 
+// TODO: Detect when notes go above A5 and start assigning higher fret fingerings.
+
+plugin finger_numbers_for_frets
+
+
+_PluginMenuName "Auto Guitar Fingerings"
+_Version "Version 3"
+_Author Rustyribcage
+_VersionText "Version 3.0"
+_InitialText "This plugin automatically assigns numbers to notes for guitar fingerings."
+_MenuPath "Notes > Auto Guitar Fret Fingerings"
+
+//Practice printing
+//trace(testTrace);
+
+// ; are required to terminate statements.
+// comparison.
+// String Concatenation: & is used to concatenate strings.
+// Loops: for loops use = for initialization and to for range.
+// Progress Dialog: Functions like CreateProgressDialog, UpdateProgressDialog, and DestroyProgressDialog are used for progress tracking.
+// Arrays: Accessed using square brackets ([]).
+// Comments: Use for single-line comments.
+// Trace: Used for debugging.
+// Return: Exits a function and optionally returns a value.
+// Semicolons: Required to terminate statements.
+// Indentation: Used for readability but not enforced.
+
+{
+    OnRun
+    {
+        # Get the current selection in the active score
+        selection = Sibelius.ActiveScore.Selection
+        if selection = nil then
+        {
+            MessageBox("Please select some music first.")
+            return
+        }
+
+        # Iterate over notes/rests in the selection
+        iter = selection.CreateNoteRestIterator()
+        while iter.HasNext()
+        {
+            note = iter.Next()
+            if note.IsNote() then
+            {
+                pitch = note.Pitch  # Numeric pitch: C4 = 60, C#4 = 61, D4 = 62 (but see example below)
+
+                # ------- Mapping section: decide label based on pitch -------
+                labelText = ""
+                if pitch = 60 then
+                {
+                    labelText = "1"  # Label for C4 (MIDI 60)
+                }
+                elif pitch = 61 then
+                {
+                    labelText = "2"  # Label for C#4 (MIDI 61)
+                }
+                elif pitch = 62 then
+                {
+                    labelText = "3" # Label for D4 (MIDI 62)
+                }
+                elif pitch = 63 then
+                {
+                    labelText = "4" # Label for D#4 (MIDI 63)
+                }
+                #elif pitch = 64 then #Commenting out because another plugin will do this.
+                #{
+                #    labelText = "0" # Label for E4 (MIDI 64)
+                #}
+                elif pitch = 65 then
+                {  
+                    labelText = "1" # Label for F4 (MIDI 65)
+                }
+                elif pitch = 66 then
+                {
+                    labelText = "2" # Label for F#4 (MIDI 66)
+                }
+                elif pitch = 67 then
+                {
+                    labelText = "3" # Label for G4 (MIDI 67)
+                }
+                elif pitch = 68 then
+                {
+                    labelText = "4" # Label for G#4 (MIDI 68)
+                }
+                #elif pitch = 59 then #Commenting out because another plugin will do this. 
+                #{
+                #    labelText = "0" # Label for B4 (MIDI 59)
+                #}
+                elif pitch = 58 then ###Switched to 3rd octave here
+                {
+                    labelText = "3" # Label for Bb3 (MIDI 58)
+                }
+                elif pitch = 57 then
+                {
+                    labelText = "2" # Label for A3 (MIDI 57)
+                }
+                elif pitch = 56 then
+                {
+                    labelText = "1" # Label for G#3 (MIDI 56)
+                }
+                #elif pitch = 55 then # Skipping because open
+                #{
+                #    labelText = "0" # Label for G3 (MIDI 55)
+                #}
+                elif pitch = 54 then
+                {
+                    labelText = "4" # Label for F#3 (MIDI 54)
+                }
+                elif pitch = 53 then
+                {
+                    labelText = "3" # Label for F3 (MIDI 53)
+                }
+                elif pitch = 52 then
+                {
+                    labelText = "2" # Label for E3 (MIDI 52)
+                }
+                elif pitch = 51 then
+                {
+                    labelText = "1" # Label for D#3 (MIDI 51)
+                }
+                #elif pitch = 50 then # Open string
+                #{
+                #    labelText = "0" # Label for D (MIDI 50)
+                #}
+                elif pitch = 49 then
+                {
+                    labelText = "4" # Label for C# (MIDI 49)
+                }
+                elif pitch = 48 then
+                {
+                    labelText = "3" # Label for C (MIDI 48)
+                }
+                elif pitch = 47 then
+                {
+                    labelText = "2" # Label for B (MIDI 47)
+                }
+                elif pitch = 46 then
+                {
+                    labelText = "1" # Label for Bb (MIDI 46)
+                }
+                elif pitch = 45 then
+                {
+                    labelText = "0" # Label for A (MIDI 45)
+                }
+                elif pitch = 44 then
+                {
+                    labelText = "G#" # Label for G# (MIDI 44)
+                }
+                elif pitch = 43 then
+                {
+                    labelText = "G" # Label for G (MIDI 43)
+                }
+                elif pitch = 42 then
+                {
+                    labelText = "F#" # Label for F# (MIDI 42)
+                }
+                elif pitch = 41 then
+                {
+                    labelText = "F" # Label for F (MIDI 41)
+                }
+                elif pitch = 40 then
+                {
+                    labelText = "E" # Label for E (MIDI 40)
+                }
+                else
+                {
+                    continue  # Skip notes not in the mapping
+                }
+                # ------- End of mapping section -------
+
+                # Create a text object anchored to this note
+                newText = CreateTextForNote(note, "Plain Text")
+                newText.Text = labelText
+                newText.FontSize = 10
+
+                # Position adjustments to place text to the left of the note:
+                newText.YOffset = 0  # 0 keeps it vertically aligned; adjust if needed
+                # Subtract to move left; tweak the value (e.g., 8 or 10) until it looks good
+                newText.HorizontalPosition = note.HorizontalPosition - 10
+
+                # Add the text object to the score so it becomes visible
+                Sibelius.ActiveScore.Add(newText)
+            }
+        }
+    }
+}
+
+#✅ MIDI numbers themselves (40–68 etc.) match standard note names as you commented.
+
+#⚠️ Variable name typo: replace all labelTest with labelText (or unify to whichever you need).
+
+#⚠️ Ensure comparison operator (== vs =) is correct for your scripting language.
+
+#✅ Use a dictionary/lookup to simplify and avoid long if/elif chains.
+
+#✅ Double-check that the labels you assign match your intended logic.
+
+#✅ Confirm that commented-out pitches are intentionally skipped.
+

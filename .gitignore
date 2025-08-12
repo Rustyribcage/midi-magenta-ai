@@ -1,3 +1,38 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+music_venv/
+magenta_venv/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Caches / logs
+*.log
+*.pkl
+*.pt
+*.bin
+
+# Project-specific
+Midi_magenta/cache/
+MIDI_examples/outputs/
 # Virtual environments
 music_venv/
 venv_trading/

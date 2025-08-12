@@ -1,0 +1,47 @@
+// Guitar Fingering Plugin for Sibelius
+// Removes fretless string instruments and adapts for guitar-specific logic
+
+init
+{
+    max_fingers = 4;  // Guitar uses 4 fingers for fretting
+    strings = 6;      // Guitar has 6 strings
+    string = 1;       // Start with the first string
+    pitch = 40;       // Starting MIDI pitch (E2 for standard tuning)
+}
+
+// Dialog Section (Optional)
+dialogs
+{
+    dialog "Guitar Fingering Options"
+    {
+        "Max Fingers", max_fingers, integer, 1, 4;  // Allow user to adjust max fingers
+    }
+}
+
+// Run Section
+run
+{
+    while (string <= strings) {
+        finger_num = 1;
+        while (finger_num <= max_fingers) {
+            // Assign finger to note
+            finger_to_use = "finger" & finger_num;
+            finger_to_use = @finger_to_use;
+
+            // Assign note name based on pitch
+            notename = "notename" & pitch;
+
+            // Guitar-specific logic: Remove fretless instrument conditions
+            // Placeholder for MIDI-to-finger mapping
+            if (pitch >= 40 and pitch <= 88) {  // Guitar range (E2 to E6)
+                @notename = finger_to_use;  // Assign finger to note
+            } else {
+                @notename = "";  // No fingering outside guitar range
+            }
+
+            pitch = pitch + 1;  // Move to the next pitch
+            finger_num = finger_num + 1;  // Move to the next finger
+        }
+        string = string + 1;  // Move to the next string
+    }
+}

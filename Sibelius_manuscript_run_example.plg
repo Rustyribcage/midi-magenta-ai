@@ -1,0 +1,132 @@
+
+if (Sibelius.ScoreCount = 0)
+{
+	Sibelius.MessageBox(_ScoreError);
+	return False;
+}
+
+score = Sibelius.ActiveScore;
+selection = score.Selection;
+
+if (selection.IsPassage = False)
+{
+	Sibelius.MessageBox(_SelectError);
+	return False;
+}
+
+if (Sibelius.ShowDialog(window,Self) = True) {
+  
+	if (use_violin = True) { instrument_name = "violin";}
+	if (use_viola = True) { instrument_name = "viola";}
+	if (use_cello = True) { instrument_name = "cello";}
+	if (use_bass = True) { instrument_name = "bass";}
+	
+	score.Redraw = False;
+	    
+	if (position = _Pos1String) 		{position_num = 1;second_posnum = -1;}
+	if (position = _Pos2String) 		{position_num = 2;second_posnum = -1;}
+	if (position = _Pos3String) 		{position_num = 3;second_posnum = -1;}
+	if (position = _Pos4String) 		{position_num = 4;second_posnum = -1;}
+	if (position = _Pos1and3String) 	{position_num = 1;second_posnum = 3;}
+	if (position = _Pos2and4String) 	{position_num = 2;second_posnum = 4;}
+
+	instrument_name_base = instrument_name;
+	instrument_name = instrument_name & position_num;
+	    
+	finger(instrument_name);
+
+   fingerhash = CreateHash();
+
+// updated bobz 11 Feb 2009 to avoid changing contents in bar while iterating over bar	
+
+	barindex = 0;    
+	for each Bar bar in selection 
+	{
+		num = 0;
+   		for each NoteRest chord in bar 
+   		{
+   			if (chord.NoteCount > 0) 
+   			{
+				n = "obj" & num;
+	  	 		@n = chord;
+				num = num + 1;
+			}
+		} 
+				
+ 		for i = 0 to num // now process the nrs outside of the for each loop
+		{
+	 		n = "obj" & i;
+	 	 	chord = @n;	  		
+  
+			for each note in chord 
+			{
+				name=note.Name;
+				pitch=note.Pitch;
+				pos=chord.Position;
+				
+               hash = "bar" & barindex & "pos" & pos;
+				
+				note_name = "notename" & pitch;
+				finger_text=@note_name;
+
+				//Sibelius.MessageBox("pitch:" & pitch & " name " & note_name & ":finger " & finger_text);
+	
+				if (not(finger_text = ""))
+				{
+					fingerhash[hash] = "present";					
+					bar.AddText(pos, finger_text, 40); 
+				}
+			}
+		}
+		barindex = barindex + 1;
+	}
+
+	barindex = 0;
+	if (second_posnum > 0) 
+	{
+		instrument_name = instrument_name_base & second_posnum;
+		finger(instrument_name);
+		for each Bar bar in selection 
+		{
+			num = 0;
+	   		for each NoteRest chord in bar 
+	   		{
+	   			if (chord.NoteCount > 0) 
+	   			{
+					n = "obj" & num;
+		  	 		@n = chord;
+					num = num + 1;
+				}
+			} 		
+		
+ 			for i = 0 to num // now process the nrs outside of the for each loop
+			{
+	 			n = "obj" & i;
+	 	 		chord = @n;		
+              hash = "bar" & barindex & "pos" & chord.Position;
+				if (fingerhash[hash] = null) 
+				{
+					note_count = chord.NoteCount;
+					if (note_count > 0) 
+					{
+						for each note in chord 
+						{
+							name=note.Name;
+							pitch=note.Pitch;
+							pos=chord.Position;
+							
+							note_name = "notename" & pitch;
+							finger_text=@note_name;
+							
+							//Sibelius.MessageBox("pitch:" & pitch & " name " & note_name & ":finger " & finger_text);
+							
+							bar.AddText(pos, finger_text, 40); 
+						}
+					}
+				}
+			}
+			barindex = barindex + 1;
+		}
+	}
+	score.Redraw = True;
+}

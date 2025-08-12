@@ -1,0 +1,187 @@
+// Sibelius ManuScript Example — Loop over selection, process notes, and add text
+// Safely handles multiple bars and avoids "modifying bar while iterating" crash
+
+score = Sibelius.ActiveScore;
+sel = score.Selection;
+
+// Check if selection is a passage (continuous range)
+if (sel.IsPassage) {
+
+    // First pass: collect target notes into a list
+    notesToProcess = CreateArray();
+
+    for each Bar b in sel {
+        for each NoteRest nr in b {
+
+            // Skip pure rests
+            if (nr.NoteCount = 0) continue;
+
+            // Loop through each note in the NoteRest (chord)
+            for each n in nr {
+                // Add the note object to our list for second-pass processing
+                notesToProcess.Push(n);
+            }
+        }
+    }
+
+    // Second pass: safely modify score elements
+    for i = 0 to notesToProcess.Length - 1 {
+
+        note = notesToProcess[i];
+        midiPitch = note.Pitch; // MIDI pitch value (integer)
+        chord = note.ParentNoteRest; // Parent NoteRest (chord)
+        barObj = chord.ParentBar;    // Parent bar object
+        posInBar = chord.Position;   // Rhythmic position within the bar
+
+        // ===== Example: Determine string number based on pitch =====
+        stringNumber = 0;
+
+        if (midiPitch >= 40 and midiPitch <= 44) { stringNumber = 6; }
+        if (midiPitch >= 45 and midiPitch <= 49) { stringNumber = 5; }
+        if (midiPitch >= 50 and midiPitch <= 54) { stringNumber = 4; }
+        if (midiPitch >= 55 and midiPitch <= 58) { stringNumber = 3; }
+        if (midiPitch >= 59 and midiPitch <= 63) { stringNumber = 2; }
+        if (midiPitch > 63 or midiPitch < 40)    { stringNumber = 1; }
+
+        // ===== Example: Calculate fret number =====
+        // Assuming standard tuning array exists: standard_tuning[1..6]
+        openPitch = standard_tuning[stringNumber];
+        fret = midiPitch - openPitch;
+
+        // ===== Example: Assign finger number =====
+        finger_to_use = "";
+
+        if (fret = 0) {
+            finger_to_use = "0"; // Open string
+        } else {
+            if (fret > 0 and fret <= max_fingers) {
+                finger_key = "finger" & fret;
+                finger_to_use = @finger_key; // Lookup variable
+            }
+        }
+
+        // ===== Add text to score =====
+        if (finger_to_use != "") {
+            // Add to bar at the note's rhythmic position
+            // "Technique" can be replaced with "Fingering" or another style
+            barObj.AddText(posInBar, finger_to_use, "Technique");
+        }
+    }
+
+} else {
+    Sibelius.MessageBox("Please make a passage selection before running this plugin.");
+}
+
+
+Sibelius plug-ins are written in the ManuScript language. Common tasks involve looping over bars, chords, and notes. ManuScript provides a for each loop to walk through hierarchical score objects. For example, to process every chord or note in the score, you can write:
+rust
+Copy
+Edit
+score = Sibelius.ActiveScore;
+for each NoteRest chord in score
+{
+    if (not(chord.NoteCount = 0))  // ignore pure rests
+    {
+        // process the chord or note here
+    }
+}
+This loop visits all NoteRest objects (single notes or chords) in every bar of every staff, in top-to-bottom, left-to-right order
+resources.avid.com
+. Inside this loop, chord.NoteCount gives the number of pitches in the chord (0 if it’s a rest)
+resources.avid.com
+. You can then handle each chord: for example, access the highest note with chord.Highest, add notes (chord.AddNote(...)), etc
+resources.avid.com
+resources.avid.com
+. This single loop often replaces multiple nested loops (staff → bar → note) and is very useful for processing a whole score or selection.
+Iterating notes within a chord: ManuScript also lets you loop over the individual notes inside a NoteRest. For instance:
+rust
+Copy
+Edit
+for each n in chord  // for each Note in this NoteRest
+{
+    Trace("Pitch is " & n.Name);
+}
+Here n becomes each Note object in turn
+resources.avid.com
+. (If chord has NoteCount=0 meaning it’s actually a rest, this loop simply never executes
+resources.avid.com
+.) This avoids manual indexing; it’s equivalent to iterating for j = 0 to chord.NoteCount-1 and doing note = chord.Notes[j].
+Using selections: If you only want to process a user selection (passage), first get the selection and check it’s a passage:
+rust
+Copy
+Edit
+sel = score.Selection;
+if (sel.IsPassage)
+{
+    // iterate bars or notes in the selection
+    for each Bar b in sel { ... }
+}
+This ensures you actually have a passage to loop over
+resources.avid.com
+. You can then nest further loops, e.g. for each NoteRest nr in b inside each bar. (Alternatively, you can skip nesting and do for each NoteRest nr in sel directly if you want all NoteRests in the selection.)
+Order of iteration: By default, for each NoteRest in score goes staff-by-staff top-down, then bar-by-bar left-right
+resources.avid.com
+. If you want a different order (for example, processing bar 1 of all staves before bar 2), you would need nested loops over staves and bars. ManuScript supports both styles.
+Common Loop Tips & Pitfalls
+Skip empty rests: Always check NoteRest.NoteCount to skip empty rests. E.g. if (nr.NoteCount = 0) continue;. As the language guide explains, nr.NoteCount gives the number of notes in a chord (0 if it’s a rest)
+resources.avid.com
+. This avoids trying to process rests as if they were notes.
+Use for each whenever possible: Rather than manually indexing with for i = 0 to n-1, prefer for each ObjectType var in collection. It is simpler and automatically handles empty cases. For example, instead of for j = 0 to chord.NoteCount-1, do for each note in chord
+resources.avid.com
+.
+Check selection bounds: If looping over a selection, always do if (sel.IsPassage) first, otherwise the loop may never run if nothing is selected or selection is not a passage
+resources.avid.com
+.
+Avoid modifying bars mid-loop: Important: ManuScript forbids adding or removing entire bar-level objects while iterating a bar (it will abort with an error)
+resources.avid.com
+resources.avid.com
+. For example, calling bar.AddText(...) inside a for each Bar loop will trigger an error. The workaround is to first collect the needed operations (e.g. in a sparse array) and then do a second pass to perform the adds. The manual explicitly warns that adding items inside a bar loop causes the plug-in to abort
+resources.avid.com
+resources.avid.com
+. This may explain why the code “breaks” without any messages – it likely hit this error at the first attempt to add text.
+Nested loops: ManuScript is quite fast but very deep nesting can be hard to debug. Consider splitting into smaller loops or functions if needed.
+Adding Fingerings or Other Text to Notes
+ManuScript text objects are attached to bars, not directly to note objects. To place text (such as finger numbers) at a note’s position, use Bar.AddText(), giving the note’s position. For example, Bob Zawalich’s example uses:
+manuscript
+Copy
+Edit
+if (is_deathstroke) {
+    chord.ParentBar.AddText(chord.Position, "D.S.", "Technique");
+}
+This attaches the text “D.S.” at the chord’s position using the Technique text style
+sibelius.com
+. Similarly, to add a fingering number (e.g. “2”), you could do:
+manuscript
+Copy
+Edit
+chord.ParentBar.AddText(chord.Position, "2", "Technique");
+or use a fingering text style if defined. The first argument to AddText is the note’s rhythmic position in 1/256th of a quarter (you can also use constants like Quarter, Half, etc. if you prefer)
+resources.avid.com
+resources.avid.com
+. In the example above, chord.Position is exactly that position value. Key points for adding text:
+Use Bar.AddText(pos, text, style[, voice]) on the note’s parent bar. Notes (and chords) don’t have their own AddText method. For example,
+manuscript
+Copy
+Edit
+chord.ParentBar.AddText(chord.Position, "Text", "Technique");
+will create staff text at that bar position
+sibelius.com
+resources.avid.com
+.
+Choose the correct text style. The style must be a staff text style (for a normal staff) or system style (for system staff)
+resources.avid.com
+. Common music text styles include "Technique" or a specially defined "Fingering" style. (The user’s code uses "Technique", which is valid; Sibelius also has a style named “Fingering” for note fingerings if desired.) The style can be given by name or by full identifier (e.g. "text.staff.fingering"). The manual notes you can usually specify the name (like "Technique") but that may not be portable across languages
+resources.avid.com
+.
+To align text with a specific voice or above/below the staff, you can also supply an optional voice number as the 4th argument. If omitted or 0, the text goes into all voices by default
+resources.avid.com
+.
+Voice handling: If your notes are in different voices, consider specifying the voice. Otherwise multiple overlapping fingerings might appear. For example, AddText(pos, text, style, voicenum).
+Finally, remember to redraw or refresh the layout after adding items. ManuScript usually handles this automatically when the plug-in exits, but if you have a very large batch of edits you may want to call Sibelius.Reformat(). Sources: These techniques are documented in the official Sibelius ManuScript Language Guide and Avid forums. See for example the ManuScript guide on looping and AddText usage
+resources.avid.com
+resources.avid.com
+resources.avid.com
+resources.avid.com
+, and Bob Zawalich’s forum example showing chord.ParentBar.AddText(chord.Position, ..., "Technique")
+sibelius.com
+. All code snippets above are based on these references.

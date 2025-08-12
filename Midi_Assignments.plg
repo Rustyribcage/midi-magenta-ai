@@ -1,0 +1,101 @@
+// Plugin: MIDI Note Name Mapper
+// Author: Rustyribcage (converted from Python)
+// Description: Displays MIDI note numbers with note names from E2 (40) to E6 (87)
+
+plugin MIDI_Note_Name_Indexer
+{
+    // Entry point
+    OnRun
+    {
+        // Declare note name array
+        NoteNames[12]
+        NoteNames[0] = "C"
+        NoteNames[1] = "C#"
+        NoteNames[2] = "D"
+        NoteNames[3] = "D#"
+        NoteNames[4] = "E"
+        NoteNames[5] = "F"
+        NoteNames[6] = "F#"
+        NoteNames[7] = "G"
+        NoteNames[8] = "G#"
+        NoteNames[9] = "A"
+        NoteNames[10] = "A#"
+        NoteNames[11] = "B"
+
+        // Loop through MIDI note range E2 (40) to E6 (87)
+        midiNumber = 40
+        while midiNumber <= 87
+        {
+            noteIndex = midiNumber mod 12
+            octave = (midiNumber div 12) - 1
+
+            noteName = NoteNames[noteIndex]
+            fullName = noteName & IntToString(octave)
+            output = "MIDI " & IntToString(midiNumber) & ": " & fullName
+
+            Trace(output)
+            midiNumber = midiNumber + 1
+        }
+    }
+}
+# -----------------------------------------
+# Note Name to MIDI Number Reference Table
+# -----------------------------------------
+
+# Note Name    Octave    MIDI Number
+# C            0         12
+# C# / Db      0         13
+# D            0         14
+# D# / Eb      0         15
+# E            0         16
+# F            0         17
+# F# / Gb      0         18
+# G            0         19
+# G# / Ab      0         20
+# A            0         21
+# A# / Bb      0         22
+# B            0         23
+# C            1         24
+# ...          ...       ...
+# E            2         40    ✅
+# F            2         41
+# F#           2         42
+# G            2         43
+# G#           2         44
+# A            2         45    ✅
+# A#           2         46
+# B            2         47
+# C            3         48
+# C#           3         49
+# D            3         50
+# D#           3         51
+# E            3         52    ✅
+# F            3         53
+# F#           3         54
+# G            3         55
+# G#           3         56
+# A            3         57    ✅
+# A#           3         58
+# B            3         59    ✅
+# C            4         60    (Middle C)
+# C#           4         61
+# D            4         62
+# D#           4         63
+# E            4         64    ✅
+# F            4         65
+# F#           4         66
+# G            4         67    ✅
+# G#           4         68
+# A            4         69    (A440) ✅
+
+# -----------------------------------------
+# 🎸 Guitar String Mapping (E Standard Tuning)
+# -----------------------------------------
+
+# String    Open Note    MIDI Number
+#   6       E2           40
+#   5       A2           45
+#   4       D3           50
+#   3       G3           55
+#   2       B3           59
+#   1       E4           64
