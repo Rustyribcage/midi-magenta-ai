@@ -13,3 +13,4 @@ python MIDI_REMI_GPT2_generate.py --midi_dir ./MIDI_examples --output_midi ./MID
 ```
 
 Requires `miditoolkit`, `miditok`, `torch`, and `transformers`.
+# Trival edit to update git.
